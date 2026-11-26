@@ -1,3 +1,6 @@
+// Authentication: scrypt password hashes, opaque session tokens stored as SHA-256, and cookie helpers.
+// See docs/auth.md for the full flow and the HTTPS-only Secure cookie rule.
+
 // Accounts & sessions: scrypt password hashing, opaque session tokens stored as SHA-256
 // hashes, and an httpOnly cookie. No third-party auth service required.
 
