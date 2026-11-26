@@ -1,3 +1,6 @@
+// HTTP primitives shared by every route: JSON envelopes, CORS, body caps and ApiError mapping.
+// Keeping the error shape here is what makes /v1 and dashboard errors consistent.
+
 // HTTP helpers shared by all API routes: a single error shape, request ids, body parsing.
 
 import { NextResponse } from "next/server";
