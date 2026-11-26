@@ -1,3 +1,6 @@
+// Data layer: one shared libSQL client, idempotent schema creation and typed query helpers.
+// Local development uses .data/qriosera.db; production uses TURSO_DATABASE_URL.
+
 // libSQL / SQLite persistence. Locally this is a file under `.data/qriosera.db`;
 // in production set TURSO_DATABASE_URL (+ TURSO_AUTH_TOKEN) to use a hosted libSQL database.
 // On Vercel without Turso configured it falls back to `/tmp` (ephemeral — good for a smoke test only).
