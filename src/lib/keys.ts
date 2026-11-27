@@ -1,3 +1,6 @@
+// API keys: generate qs_live_ secrets, store only SHA-256 hashes, and enforce ownership/limits.
+// The plaintext secret is returned once by createApiKey and never persisted.
+
 // API keys: generated with 192 bits of entropy, shown once, stored only as SHA-256 hashes.
 
 import { createHash, randomBytes } from "node:crypto";
