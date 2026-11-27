@@ -1,3 +1,6 @@
+// Usage and limits: sliding-window rate limits, request logging and dashboard aggregation.
+// 429 rows are kept for window accounting but excluded from every usage view. See docs/rate-limits.md.
+
 // Usage analytics, request logging and rate-limit windows, all persisted in libSQL.
 // Every request that reaches the gateway (success or failure) becomes a `request_logs` row,
 // which powers the dashboard, the per-key stats and the sliding-window rate limits.
