@@ -1,3 +1,6 @@
+// Model gateway: validate user parameters, call the upstream server, and normalize its response.
+// Transport failures are retried once; timeouts are never retried. See docs/gateway.md.
+
 // The model gateway: parameter validation, the call to the QrioSera-1 inference server,
 // and translation between the upstream `{ text, tokens }` shape and our API's
 // `{ text: <continuation>, usage: { ... } }` shape.
