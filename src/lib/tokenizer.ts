@@ -1,3 +1,6 @@
+// Byte-level BPE tokenizer ported from the QrioSera-1 training code.
+// The vocab/merges JSON files are the source of truth; scripts/check-tokenizer.ts verifies parity.
+
 // Byte-level BPE tokenizer for QrioSera-1 (vocab 8,000).
 //
 // This is a faithful TypeScript port of the Hugging Face `ByteLevelBPETokenizer`
