@@ -1,3 +1,6 @@
+// Single source of truth for the model card, public limits and outbound links.
+// Safe for both server and client imports; update here before changing docs or validation.
+
 // Single source of truth for the QrioSera-1 model card, platform limits and links.
 // Safe to import from both server and client code (no server-only dependencies).
 
