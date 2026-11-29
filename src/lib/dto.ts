@@ -1,3 +1,6 @@
+// Shared response contracts for /v1, dashboard APIs and client components.
+// These types describe the wire format; database row types live next to their queries.
+
 // Shared request/response shapes between API routes and UI (no runtime code).
 
 export interface AuthUser {
