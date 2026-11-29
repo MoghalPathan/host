@@ -1,3 +1,6 @@
+// Presentation-only formatters shared by server components and client components.
+// Keep them deterministic so server-rendered and client-rendered values agree.
+
 // Small pure formatting helpers shared by UI components.
 
 export function formatNumber(n: number): string {
