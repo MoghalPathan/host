@@ -1,3 +1,6 @@
+// Resolves the canonical public origin for metadata, docs examples and dashboard snippets.
+// NEXT_PUBLIC_SITE_URL wins; otherwise the incoming request host is used.
+
 // Server-only helpers for request-aware URLs (used in server components for code samples).
 
 import { headers } from "next/headers";
