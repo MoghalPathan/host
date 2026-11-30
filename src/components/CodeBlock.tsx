@@ -1,5 +1,7 @@
 "use client";
 
+// Code surface with filename chrome, copy action and highlighted tokens.
+
 import { HighlightedCode } from "./HighlightedCode";
 import { CopyButton } from "./CopyButton";
 import { cx } from "@/lib/format";
