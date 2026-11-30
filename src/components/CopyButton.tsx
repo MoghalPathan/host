@@ -1,5 +1,7 @@
 "use client";
 
+// Clipboard button with a textarea fallback for non-secure contexts.
+
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cx } from "@/lib/format";
