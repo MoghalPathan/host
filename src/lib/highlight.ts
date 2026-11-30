@@ -1,3 +1,6 @@
+// Minimal tokenizer for the code blocks; returns spans rather than HTML.
+// This keeps highlighting dependency-free and safe to render with React.
+
 // Tiny dependency-free syntax highlighter used by the dark code blocks.
 // Not a full parser — just enough tokenization to make cURL, JSON, Python and JS
 // samples pleasant to read.
