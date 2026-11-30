@@ -1,3 +1,5 @@
+// Brand mark and wordmark used by the header, footer, auth panel and favicon source.
+
 import Link from "next/link";
 import { cx } from "@/lib/format";
 
