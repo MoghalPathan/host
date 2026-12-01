@@ -1,5 +1,7 @@
 "use client";
 
+// Accessible tabbed code examples; tabs are buttons and panels are labelled.
+
 import { useState } from "react";
 import { CopyButton } from "./CopyButton";
 import { HighlightedCode } from "./HighlightedCode";
