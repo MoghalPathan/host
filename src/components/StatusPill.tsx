@@ -1,5 +1,7 @@
 "use client";
 
+// Live upstream status indicator; polls /api/status and degrades quietly.
+
 import { useEffect, useState } from "react";
 import type { StatusResponse } from "@/lib/dto";
 import { cx } from "@/lib/format";
