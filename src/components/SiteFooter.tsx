@@ -1,3 +1,5 @@
+// Shared footer with product, developer and model links; exports GitHubIcon.
+
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Logo } from "./Logo";
