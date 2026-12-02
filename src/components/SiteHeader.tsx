@@ -1,5 +1,7 @@
 "use client";
 
+// Marketing/app header with auth-aware actions and a mobile drawer.
+
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
