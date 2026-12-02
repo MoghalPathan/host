@@ -1,5 +1,7 @@
 "use client";
 
+// Documentation navigation, grouped by section and responsive on mobile.
+
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
