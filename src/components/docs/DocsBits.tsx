@@ -1,3 +1,5 @@
+// Small docs building blocks: page heads, callouts, endpoint badges and tables.
+
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleCheck, Info, TriangleAlert } from "lucide-react";
