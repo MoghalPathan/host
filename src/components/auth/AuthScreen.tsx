@@ -1,5 +1,7 @@
 "use client";
 
+// Shared signup/login form with client-side validation and inline API errors.
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
