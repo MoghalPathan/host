@@ -1,5 +1,7 @@
 "use client";
 
+// Session-authenticated playground: controls, generation, history and key attribution.
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
