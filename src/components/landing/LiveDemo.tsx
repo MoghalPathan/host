@@ -1,5 +1,7 @@
 "use client";
 
+// Public landing demo: prompt presets, per-IP counter and graceful 429 handling.
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, LoaderCircle, Sparkles, WandSparkles } from "lucide-react";
