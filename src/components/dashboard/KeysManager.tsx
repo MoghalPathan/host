@@ -1,5 +1,7 @@
 "use client";
 
+// API key management: create/reveal, copy, revoke and delete with confirmations.
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
