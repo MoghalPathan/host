@@ -1,3 +1,5 @@
+// Marketing landing page: hero, live demo, feature grid, API showcase, model card, pricing, FAQ and CTA.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
