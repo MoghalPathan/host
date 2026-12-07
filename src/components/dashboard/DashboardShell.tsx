@@ -1,5 +1,7 @@
 "use client";
 
+// Dashboard chrome: sidebar, mobile drawer, account footer and sign-out.
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
