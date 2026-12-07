@@ -1,5 +1,7 @@
 "use client";
 
+// Usage chart with metric toggle, failure caps and hover/focus tooltips.
+
 import { useState } from "react";
 import type { UsageDay } from "@/lib/dto";
 import { cx, formatCompact, formatNumber } from "@/lib/format";
