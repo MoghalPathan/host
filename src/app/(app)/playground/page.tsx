@@ -1,3 +1,5 @@
+// Authenticated playground entry point; passes the user's active keys to the client.
+
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
