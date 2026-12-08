@@ -1,3 +1,5 @@
+// Dashboard overview: onboarding, stats, recent requests, quickstart and 14-day mini chart.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
