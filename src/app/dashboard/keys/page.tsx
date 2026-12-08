@@ -1,3 +1,5 @@
+// API keys page; data is fetched on the server and mutations live in KeysManager.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
