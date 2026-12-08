@@ -1,3 +1,5 @@
+// Usage page: range selector, summary cards, chart, per-key breakdown and request log.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
