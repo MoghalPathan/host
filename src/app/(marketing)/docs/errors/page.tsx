@@ -1,3 +1,5 @@
+// Error taxonomy: status codes, stable error codes and retry guidance.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
