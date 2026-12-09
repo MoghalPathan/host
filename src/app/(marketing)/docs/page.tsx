@@ -1,3 +1,5 @@
+// Documentation home: quickstart, endpoint map and links into the reference.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
