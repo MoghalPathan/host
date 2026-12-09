@@ -1,3 +1,5 @@
+// Reference for POST /v1/generations, including parameters, response and examples.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
