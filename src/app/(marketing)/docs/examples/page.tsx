@@ -1,3 +1,5 @@
+// Copy-paste Python, Node, browser and curl clients with retry handling.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
