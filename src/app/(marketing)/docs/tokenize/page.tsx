@@ -1,3 +1,5 @@
+// Reference for POST /v1/tokenize and the byte-level BPE tokenizer.
+
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Callout, EndpointBadge, FieldTable, NextLinks, PageHead } from "@/components/docs/DocsBits";
