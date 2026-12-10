@@ -1,3 +1,5 @@
+// Model catalog and full QrioSera-1 model card.
+
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
