@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in the platform is broken or misleading.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste a full API key, session cookie or password. Revoke any key you think was exposed.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the page or endpoint, the expected result and the actual result.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: request-id
+    attributes:
+      label: Request id (x-request-id)
+  - type: input
+    id: browser
+    attributes:
+      label: Browser / runtime
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Secret hygiene
+      options:
+        - label: I have not included a live API key, password or session cookie.
+          required: true
