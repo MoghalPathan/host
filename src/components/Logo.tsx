@@ -1,19 +1,43 @@
-// Brand mark and wordmark used by the header, footer, auth panel and favicon source.
+// Brand emblem and swept wordmark used by the header, footer, auth panel and favicon source.
+// The wordmark is a custom SVG: condensed uppercase letters with the Q's tail drawn out as
+// a long trajectory stroke that sweeps underneath the word and tapers past the final letter.
 
 import Link from "next/link";
 import { cx } from "@/lib/format";
 
-/** The QrioSera monogram: a "Q" ring with an electric-blue tail. */
+/** The QrioSera emblem: a ring with a tapered trajectory slicing out of its lower right. */
 export function LogoMark({ className, onDark = false }: { className?: string; onDark?: boolean }) {
   return (
-    <svg viewBox="0 0 32 32" className={cx("shrink-0", className)} aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill={onDark ? "#faf9f6" : "#161614"} />
-      <circle cx="15.6" cy="15.4" r="6.3" fill="none" stroke={onDark ? "#161614" : "#faf9f6"} strokeWidth="2.4" />
+    <svg
+      viewBox="0 0 40 40"
+      className={cx("shrink-0", onDark ? "text-white" : "text-ink", className)}
+      aria-hidden="true"
+    >
+      <circle cx="18" cy="18.5" r="12" fill="none" stroke="currentColor" strokeWidth="2.6" />
+      <path d="M14.5 30.5C22 25.6 29.4 17 37.5 3.5 33 16.5 27 26.6 19.5 35.2Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Full wordmark: QRIOSERA set in condensed display type with the sweeping trajectory stroke. */
+export function LogoWordmark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 222 46" className={cx("h-7 w-auto shrink-0", className)} aria-hidden="true">
+      <text
+        x="0"
+        y="30"
+        textLength="170"
+        lengthAdjust="spacingAndGlyphs"
+        fontSize="38"
+        fontWeight="700"
+        fill="currentColor"
+        style={{ fontFamily: "var(--font-display)", letterSpacing: "0.01em" }}
+      >
+        QRIOSERA
+      </text>
       <path
-        d="M19.1 19.2 23.6 23.6"
-        stroke={onDark ? "#2f6fed" : "#5b90ff"}
-        strokeWidth="2.8"
-        strokeLinecap="round"
+        d="M21 32.6C68 41.2 126 41.6 165 31.2 186 25.4 201 16.2 214 2.6 206.5 16 190 27.4 165.5 34.8 126 45.6 68 45.8 22.5 36.6Z"
+        fill="currentColor"
       />
     </svg>
   );
@@ -34,24 +58,11 @@ export function Logo({
     <Link
       href={href}
       aria-label="QrioSera home"
-      className={cx("inline-flex items-center gap-2.5 rounded-lg", className)}
+      className={cx("group inline-flex items-center gap-3", onDark ? "text-white" : "text-ink", className)}
     >
-      <LogoMark className="h-7 w-7" onDark={onDark} />
-      <span
-        className={cx(
-          "text-[17px] font-semibold tracking-[-0.035em]",
-          onDark ? "text-white" : "text-ink",
-        )}
-      >
-        QrioSera
-      </span>
+      <LogoWordmark className="h-[28px] transition-opacity group-hover:opacity-80" />
       {showPlatform ? (
-        <span
-          className={cx(
-            "hidden rounded-full border px-2 py-[3px] font-mono text-[9px] tracking-[0.14em] uppercase sm:inline-block",
-            onDark ? "border-white/15 text-white/55" : "border-line-2 text-muted",
-          )}
-        >
+        <span className="hidden border-l border-white/20 pl-3 font-mono text-[9px] leading-[1.5] tracking-[0.24em] text-muted uppercase sm:inline-block">
           Platform
         </span>
       ) : null}

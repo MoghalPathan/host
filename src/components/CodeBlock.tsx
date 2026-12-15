@@ -26,7 +26,7 @@ export function CodeBlock({
   return (
     <div
       className={cx(
-        "group relative overflow-hidden rounded-2xl border border-night-line bg-night text-night-text",
+        "group relative overflow-hidden rounded-[2px] border border-night-line bg-night text-night-text",
         elevated && "shadow-[var(--shadow-float)]",
         className,
       )}

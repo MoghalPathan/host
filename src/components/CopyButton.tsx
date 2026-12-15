@@ -62,11 +62,11 @@ export function CopyButton({
   }
 
   const base =
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg font-mono text-[11px] transition disabled:opacity-50";
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] font-mono text-[11px] transition disabled:opacity-50";
   const variants: Record<string, string> = {
     dark: "border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-night-muted hover:bg-white/[0.12] hover:text-white",
-    light: "border border-line-2 bg-white px-2.5 py-1.5 text-muted hover:border-ink/25 hover:text-ink",
-    bare: "p-1.5 text-muted hover:bg-ink/5 hover:text-ink",
+    light: "border border-line-2 bg-panel-2 px-2.5 py-1.5 text-muted hover:border-white/30 hover:text-ink",
+    bare: "p-1.5 text-muted hover:bg-white/[0.06] hover:text-ink",
   };
 
   return (

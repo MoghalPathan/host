@@ -79,7 +79,7 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
       <div className="flex items-center justify-center">
         <div className="w-full max-w-[400px] animate-fade-up">
           <p className="eyebrow">{isSignup ? "Create account" : "Welcome back"}</p>
-          <h1 className="mt-3 font-serif text-[36px] leading-[1.08] tracking-[-0.025em] text-ink sm:text-[42px]">
+          <h1 className="mt-4 font-serif text-[40px] leading-[0.94] tracking-[0.01em] text-ink uppercase sm:text-[50px]">
             {isSignup ? "Start building with QrioSera-1." : "Sign in to your console."}
           </h1>
           <p className="mt-3 text-[15px] leading-[1.65] text-muted">
@@ -92,7 +92,7 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
             {error ? (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-bad/20 bg-bad-soft px-3.5 py-3 text-[13.5px] leading-relaxed text-bad"
+                className="flex items-start gap-2.5 rounded-[2px] border border-bad/25 bg-bad-soft px-3.5 py-3 text-[13.5px] leading-relaxed text-bad"
               >
                 <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
@@ -163,14 +163,14 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-ink/5 hover:text-ink"
+                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted transition hover:bg-white/[0.06] hover:text-ink"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            <button type="submit" disabled={pending} className="btn btn-accent h-11 w-full text-[14.5px]">
+            <button type="submit" disabled={pending} className="btn btn-accent h-12 w-full">
               {pending ? (
                 <>
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -189,7 +189,7 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
             {isSignup ? "Already have an account? " : "New to QrioSera? "}
             <Link
               href={switchHref}
-              className="font-medium text-accent-deep underline decoration-accent/30 underline-offset-4 transition hover:decoration-accent"
+              className="font-medium text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white"
             >
               {isSignup ? "Sign in" : "Create a free account"}
             </Link>
@@ -204,19 +204,17 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
       </div>
 
       {/* Editorial panel */}
-      <aside className="relative hidden overflow-hidden rounded-[30px] bg-night p-8 text-night-text shadow-[var(--shadow-float)] lg:flex lg:flex-col lg:justify-between xl:p-10">
-        <div className="pointer-events-none absolute inset-0 bg-night-dotgrid opacity-60" aria-hidden="true" />
+      <aside className="relative hidden overflow-hidden rounded-[2px] border border-white/10 bg-black p-8 text-night-text lg:flex lg:flex-col lg:justify-between xl:p-10">
+        <div className="pointer-events-none absolute inset-0 bg-stars opacity-70" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 qs-rings opacity-30" aria-hidden="true" />
+        <div className="qs-horizon !bottom-[-150%]" aria-hidden="true" />
         <div
-          className="pointer-events-none absolute -top-24 -right-16 h-[360px] w-[360px] rounded-full bg-accent/35 blur-[110px]"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-28 -left-20 h-[320px] w-[320px] rounded-full bg-[#2a8f7a]/20 blur-[110px]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_75%_10%,rgba(90,130,220,0.18),transparent_70%)]"
           aria-hidden="true"
         />
 
         <div className="relative flex items-center justify-between">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[10.5px] tracking-[0.08em] text-night-muted uppercase">
+          <span className="inline-flex items-center gap-2 rounded-[2px] border border-white/15 bg-white/[0.04] px-3 py-1.5 font-mono text-[10.5px] tracking-[0.14em] text-white/65 uppercase">
             <LogoMark onDark className="h-4 w-4" />
             QrioSera-1 · live sample
           </span>
@@ -227,8 +225,8 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
         </div>
 
         <div className="relative my-10">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-night-blue uppercase">response.text</p>
-          <p className="mt-4 font-serif text-[23px] leading-[1.6] text-night-text xl:text-[26px]">
+          <p className="font-mono text-[10.5px] tracking-[0.2em] text-white/50 uppercase">response.text</p>
+          <p className="mt-4 font-serif text-[24px] leading-[1.55] text-white xl:text-[27px]">
             <span className="text-night-muted">{SAMPLE_PROMPT}</span>
             {SAMPLE_TEXT}
             <span
@@ -244,19 +242,19 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
         </div>
 
         <div className="relative">
-          <p className="max-w-md text-[14.5px] leading-[1.7] text-night-muted">
+          <p className="max-w-md text-[14.5px] leading-[1.7] text-white/65">
             Keys, usage logs, limits and a playground — everything you need to call the model from your own apps,
             without standing up a GPU.
           </p>
-          <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10">
+          <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-[2px] border border-white/10 bg-white/10">
             {[
               ["29.4M", "parameters"],
               ["20 / min", "free requests"],
               ["Apache-2.0", "open weights"],
             ].map(([value, label]) => (
-              <div key={label} className="bg-night/80 px-4 py-3.5 backdrop-blur">
-                <p className="text-[16px] leading-none font-semibold tracking-[-0.02em] text-white">{value}</p>
-                <p className="mt-1.5 font-mono text-[9.5px] tracking-[0.12em] text-night-muted uppercase">{label}</p>
+              <div key={label} className="bg-black/80 px-4 py-3.5 backdrop-blur">
+                <p className="font-display text-[24px] leading-none font-semibold tracking-[0.02em] text-white">{value}</p>
+                <p className="mt-1.5 font-mono text-[9.5px] tracking-[0.18em] text-white/45 uppercase">{label}</p>
               </div>
             ))}
           </div>

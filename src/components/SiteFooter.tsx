@@ -16,12 +16,13 @@ export function GitHubIcon({ className }: { className?: string }) {
 
 const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: string; external?: boolean }> }> = [
   {
-    heading: "Product",
+    heading: "Platform",
     links: [
       { label: "Playground", href: "/playground" },
-      { label: "Live demo", href: "/#demo" },
+      { label: "Showcase", href: "/showcase" },
+      { label: "Mission Control", href: "/status" },
+      { label: "Changelog", href: "/changelog" },
       { label: "Pricing", href: "/#pricing" },
-      { label: "Dashboard", href: "/dashboard" },
     ],
   },
   {
@@ -48,28 +49,23 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
 export function SiteFooter() {
   const year = new Date().getFullYear();
   return (
-    <footer className="relative mt-auto overflow-hidden bg-night text-night-muted">
-      <div className="pointer-events-none absolute inset-0 bg-night-dotgrid opacity-50" aria-hidden="true" />
-      <div
-        className="pointer-events-none absolute -top-40 left-1/4 h-80 w-[520px] rounded-full bg-accent/20 blur-[120px]"
-        aria-hidden="true"
-      />
+    <footer className="relative mt-auto overflow-hidden border-t border-white/10 bg-paper">
       <div className="wrap relative py-14 sm:py-16">
         <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1.1fr]">
           <div>
-            <Logo onDark />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-night-muted">
+            <Logo />
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-muted">
               The developer platform for QrioSera-1 — a small language model trained from scratch, with API keys,
-              usage logs and a playground.
+              usage logs, a playground and honest limits.
             </p>
             <div className="mt-5">
-              <StatusPill tone="dark" showLatency />
+              <StatusPill showLatency />
             </div>
           </div>
 
           {COLUMNS.map((col) => (
             <div key={col.heading}>
-              <h3 className="font-mono text-[10.5px] tracking-[0.16em] text-white/45 uppercase">{col.heading}</h3>
+              <h3 className="font-mono text-[10px] tracking-[0.24em] text-white/40 uppercase">{col.heading}</h3>
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((link) => (
                   <li key={link.label}>
@@ -78,13 +74,13 @@ export function SiteFooter() {
                         href={link.href}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1 text-sm text-night-muted transition hover:text-white"
+                        className="inline-flex items-center gap-1 text-[13.5px] text-white/60 transition hover:text-white"
                       >
                         {link.label}
                         <ArrowUpRight className="h-3 w-3 opacity-60" />
                       </a>
                     ) : (
-                      <Link href={link.href} className="text-sm text-night-muted transition hover:text-white">
+                      <Link href={link.href} className="text-[13.5px] text-white/60 transition hover:text-white">
                         {link.label}
                       </Link>
                     )}
@@ -95,25 +91,25 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-night-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] tracking-[0.04em] text-white/40 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} QrioSera. QrioSera-1 weights are released under Apache-2.0.</p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>Built by</span>
             <a
               href={SITE.portfolioUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1 text-white/80 transition hover:text-white"
+              className="inline-flex items-center gap-1 text-white/75 transition hover:text-white"
             >
               Naved Korabu
               <ArrowUpRight className="h-3 w-3" />
             </a>
-            <span className="text-white/25">·</span>
+            <span className="text-white/20">/</span>
             <a
               href={SITE.githubUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 text-white/80 transition hover:text-white"
+              className="inline-flex items-center gap-1.5 text-white/75 transition hover:text-white"
             >
               <GitHubIcon className="h-3.5 w-3.5" />
               GitHub

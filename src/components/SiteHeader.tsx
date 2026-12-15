@@ -1,59 +1,92 @@
 "use client";
 
-// Marketing/app header with auth-aware actions and a mobile drawer.
+// Fixed mission-style header: transparent over the landing hero, solid on scroll; auth-aware
+// actions, ⌘K search trigger and a full-screen mobile menu.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { ArrowRight, Menu, Search, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { openCommandPalette } from "./CommandPalette";
 import { cx } from "@/lib/format";
 import type { AuthUser } from "@/lib/dto";
 
 const NAV = [
   { href: "/playground", label: "Playground" },
   { href: "/docs", label: "Docs" },
-  { href: "/docs/models", label: "Models" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/showcase", label: "Showcase" },
+  { href: "/status", label: "Status" },
+  { href: "/changelog", label: "Changelog" },
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  if (href.startsWith("/#")) return false;
-  if (href === "/docs") {
-    return pathname === "/docs" || (pathname.startsWith("/docs/") && pathname !== "/docs/models");
-  }
+  if (href === "/docs") return pathname === "/docs" || pathname.startsWith("/docs/");
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function SiteHeader({ user }: { user: AuthUser | null }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const close = () => setOpen(false);
 
+  useEffect(() => {
+    function onScroll() {
+      setScrolled(window.scrollY > 24);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const overlay = pathname === "/" && !scrolled && !open;
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-paper/85 backdrop-blur-xl">
+    <header
+      className={cx(
+        "fixed inset-x-0 top-0 z-50 transition-colors duration-300",
+        overlay
+          ? "border-b border-transparent bg-gradient-to-b from-black/70 to-transparent"
+          : "border-b border-white/10 bg-paper/85 backdrop-blur-xl",
+      )}
+    >
       <div className="wrap flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-7">
+        <div className="flex items-center gap-8">
           <Logo />
-          <nav className="hidden items-center gap-0.5 md:flex" aria-label="Main">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cx(
-                  "rounded-full px-3 py-2 text-[13.5px] transition",
-                  isActive(pathname, item.href)
-                    ? "bg-ink/[0.055] font-medium text-ink"
-                    : "text-muted hover:bg-ink/[0.04] hover:text-ink",
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
+            {NAV.map((item) => {
+              const active = isActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cx(
+                    "relative py-1.5 text-[11px] font-semibold tracking-[0.2em] uppercase transition",
+                    active ? "text-white" : "text-white/60 hover:text-white",
+                  )}
+                >
+                  {item.label}
+                  {active ? (
+                    <span className="absolute inset-x-0 -bottom-[3px] h-px bg-white" aria-hidden="true" />
+                  ) : null}
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            className="mr-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-[2px] border border-white/10 bg-white/[0.03] px-3 text-[11px] tracking-[0.12em] text-white/50 uppercase transition hover:border-white/25 hover:text-white"
+            aria-label="Search docs and pages"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            Search
+            <span className="kbd ml-1">⌘K</span>
+          </button>
           {user ? (
             <>
               <Link href="/playground" className="btn btn-ghost h-9 px-3.5">
@@ -61,7 +94,7 @@ export function SiteHeader({ user }: { user: AuthUser | null }) {
               </Link>
               <Link href="/dashboard" className="btn btn-primary h-9 px-4">
                 Dashboard
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] font-semibold text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-[2px] bg-black text-[10px] font-semibold text-white">
                   {user.name.trim().charAt(0).toUpperCase()}
                 </span>
               </Link>
@@ -81,7 +114,7 @@ export function SiteHeader({ user }: { user: AuthUser | null }) {
 
         <button
           type="button"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-soft transition hover:bg-ink/5 md:hidden"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] text-white transition hover:bg-white/10 lg:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
@@ -91,23 +124,37 @@ export function SiteHeader({ user }: { user: AuthUser | null }) {
       </div>
 
       {open ? (
-        <div className="border-t border-line bg-paper/97 px-5 pt-3 pb-5 backdrop-blur-xl md:hidden">
+        <div className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col justify-between overflow-y-auto border-t border-white/10 bg-paper px-5 pt-4 pb-8 lg:hidden">
           <nav className="flex flex-col" aria-label="Mobile">
-            {NAV.map((item) => (
+            {NAV.map((item, i) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={close}
                 className={cx(
-                  "rounded-xl px-3 py-2.5 text-[15px] transition",
-                  isActive(pathname, item.href) ? "bg-ink/5 font-medium text-ink" : "text-ink-soft hover:bg-ink/5",
+                  "flex items-center justify-between border-b border-white/[0.08] py-4 font-display text-[28px] leading-none font-semibold tracking-[0.03em] uppercase transition",
+                  isActive(pathname, item.href) ? "text-white" : "text-white/70 hover:text-white",
                 )}
               >
                 {item.label}
+                <span className="font-mono text-[10px] font-normal tracking-[0.2em] text-white/35">
+                  0{i + 1}
+                </span>
               </Link>
             ))}
           </nav>
-          <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
+          <div className="mt-8 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                setTimeout(openCommandPalette, 60);
+              }}
+              className="btn btn-outline h-11 w-full"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Search docs &amp; pages
+            </button>
             {user ? (
               <>
                 <Link href="/dashboard" onClick={close} className="btn btn-primary h-11 w-full">

@@ -1,9 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
-import { GeistSerif } from "geist/font/serif";
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
+import "@fontsource/barlow-condensed/400.css";
+import "@fontsource/barlow-condensed/500.css";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import { CommandPalette } from "@/components/CommandPalette";
 import { SITE } from "@/lib/model-info";
 import "./globals.css";
+
+// DIN-inspired technical type, self-hosted through @fontsource so builds and runtime
+// never depend on a third-party font CDN: Barlow for UI, Barlow Condensed for display
+// headlines, JetBrains Mono for code, telemetry labels and data.
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || SITE.fallbackOrigin),
@@ -39,17 +51,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf9f6",
-  colorScheme: "light",
+  themeColor: "#050506",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${GeistSerif.variable} h-full antialiased`}
-    >
-      <body className="flex min-h-full flex-col bg-paper text-ink">{children}</body>
+    <html lang="en" className="h-full antialiased">
+      <body className="flex min-h-full flex-col bg-paper text-ink">
+        {children}
+        <CommandPalette />
+      </body>
     </html>
   );
 }

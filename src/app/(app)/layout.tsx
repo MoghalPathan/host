@@ -7,7 +7,7 @@ export default async function AppShellLayout({ children }: { children: React.Rea
   return (
     <>
       <SiteHeader user={user} />
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="flex flex-1 flex-col pt-16">{children}</main>
     </>
   );
 }

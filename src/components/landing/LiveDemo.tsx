@@ -95,11 +95,11 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
   }
 
   return (
-    <div className="card overflow-hidden rounded-[26px]">
+    <div className="overflow-hidden rounded-[2px] border border-white/10 bg-panel">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-2/50 px-5 py-3.5 sm:px-6">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-white/[0.02] px-5 py-3.5 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ink text-paper">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[2px] bg-ink text-paper">
             <WandSparkles className="h-4 w-4" />
           </span>
           <div>
@@ -137,7 +137,7 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
           rows={2}
           spellCheck={false}
           placeholder="Start a story…"
-          className="w-full resize-none rounded-xl border border-line-2 bg-white px-4 py-3 text-[15px] leading-relaxed text-ink transition outline-none placeholder:text-muted-2 focus:border-accent focus:ring-4 focus:ring-accent/12 disabled:opacity-70"
+          className="w-full resize-none rounded-[2px] border border-line-2 bg-panel-2 px-4 py-3 text-[15px] leading-relaxed text-ink transition outline-none placeholder:text-muted-2 focus:border-white/55 focus:ring-1 focus:ring-white/15 disabled:opacity-70"
         />
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {PRESETS.map((preset) => (
@@ -147,10 +147,10 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
               disabled={loading}
               onClick={() => setPrompt(preset.prompt)}
               className={cx(
-                "cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] transition disabled:cursor-not-allowed disabled:opacity-60",
+                "cursor-pointer rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] tracking-[0.04em] uppercase transition disabled:cursor-not-allowed disabled:opacity-60",
                 prompt === preset.prompt
-                  ? "border-ink/15 bg-ink text-paper"
-                  : "border-line bg-white text-muted hover:border-line-2 hover:text-ink",
+                  ? "border-white bg-white text-black"
+                  : "border-line-2 bg-transparent text-muted hover:border-white/40 hover:text-ink",
               )}
             >
               {preset.label}
@@ -189,12 +189,12 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
       {/* Output */}
       <div className="p-4 sm:p-5">
         <div
-          className="min-h-[228px] rounded-2xl border border-line bg-[#fbfaf6] p-5 sm:p-6"
+          className="min-h-[228px] rounded-[2px] border border-line bg-[#07080a] p-5 sm:p-6"
           aria-live="polite"
           aria-busy={loading}
         >
           {error ? (
-            <div className="flex items-start gap-3 rounded-xl border border-bad/20 bg-bad-soft px-4 py-3.5 text-[13.5px] leading-relaxed text-bad">
+            <div className="flex items-start gap-3 rounded-[2px] border border-bad/25 bg-bad-soft px-4 py-3.5 text-[13.5px] leading-relaxed text-bad">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p>{error}</p>
@@ -215,7 +215,7 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
                   <div
                     key={i}
                     className={cx(
-                      "h-[15px] animate-shimmer rounded-full bg-[linear-gradient(90deg,var(--color-paper-2)_25%,#ffffff_50%,var(--color-paper-2)_75%)] bg-[length:200%_100%]",
+                      "h-[13px] animate-shimmer rounded-[1px] bg-[linear-gradient(90deg,rgba(255,255,255,0.05)_25%,rgba(255,255,255,0.16)_50%,rgba(255,255,255,0.05)_75%)] bg-[length:200%_100%]",
                       w,
                     )}
                   />
@@ -254,7 +254,7 @@ export function LiveDemo({ authenticated }: { authenticated: boolean }) {
             </div>
           ) : (
             <div className="flex min-h-[188px] flex-col items-center justify-center text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-accent shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-white/70">
                 <Sparkles className="h-[18px] w-[18px]" />
               </div>
               <p className="mt-3.5 font-serif text-[20px] text-ink">Every story starts with a line.</p>

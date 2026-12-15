@@ -75,8 +75,8 @@ export function StatusPill({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-2 text-xs whitespace-nowrap",
-        tone === "dark" ? "text-night-muted" : "text-muted",
+        "inline-flex items-center gap-2 font-mono text-[10.5px] tracking-[0.08em] whitespace-nowrap uppercase",
+        tone === "dark" ? "text-white/65" : "text-muted",
         className,
       )}
       title={
@@ -85,7 +85,7 @@ export function StatusPill({
           : undefined
       }
     >
-      <span className={cx("h-2 w-2 shrink-0 rounded-full", dot)} aria-hidden="true" />
+      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", dot)} aria-hidden="true" />
       <span>{label}</span>
       {showLatency && state === "ok" && status?.upstream.latency_ms !== null && status?.upstream.latency_ms !== undefined ? (
         <span className={tone === "dark" ? "text-white/35" : "text-muted-2"}>

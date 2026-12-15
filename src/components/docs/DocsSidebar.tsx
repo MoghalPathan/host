@@ -1,12 +1,13 @@
 "use client";
 
-// Documentation navigation, grouped by section and responsive on mobile.
+// Documentation navigation, grouped by section and responsive on mobile; opens the ⌘K palette for search.
 
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { StatusPill } from "@/components/StatusPill";
+import { openCommandPalette } from "@/components/CommandPalette";
 import { cx } from "@/lib/format";
 
 interface NavItem {
@@ -39,6 +40,9 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { href: "/playground", label: "Playground" },
       { href: "/dashboard", label: "Dashboard" },
+      { href: "/showcase", label: "Showcase" },
+      { href: "/status", label: "Mission Control" },
+      { href: "/changelog", label: "Changelog" },
       { href: "/api/status", label: "Status JSON", external: true },
     ],
   },
@@ -54,26 +58,33 @@ export function DocsSidebar() {
     <>
       {/* Mobile menu */}
       <div className="lg:hidden">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-left text-[14px] font-medium text-ink shadow-sm"
-        >
-          <span>
-            <span className="text-muted">Docs / </span>
-            {current?.label ?? "Browse docs"}
-          </span>
-          <ChevronDown className={cx("h-4 w-4 text-muted transition", open && "rotate-180")} aria-hidden="true" />
-        </button>
-        {open ? (
-          <nav
-            aria-label="Docs"
-            className="mt-2 space-y-5 rounded-xl border border-line bg-white p-4 shadow-[var(--shadow-card)]"
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[2px] border border-line-2 bg-panel px-4 py-3 text-left text-[13px] font-medium tracking-[0.04em] text-ink"
           >
+            <span className="truncate">
+              <span className="text-muted">Docs / </span>
+              {current?.label ?? "Browse docs"}
+            </span>
+            <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition", open && "rotate-180")} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="Search docs"
+            className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-line-2 bg-panel text-muted transition hover:text-ink"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {open ? (
+          <nav aria-label="Docs" className="mt-2 space-y-5 rounded-[2px] border border-line-2 bg-panel p-4">
             {GROUPS.map((group) => (
               <div key={group.label}>
-                <p className="font-mono text-[10.5px] tracking-[0.14em] text-muted uppercase">{group.label}</p>
+                <p className="font-mono text-[10px] tracking-[0.2em] text-muted-2 uppercase">{group.label}</p>
                 <ul className="mt-2 space-y-0.5">
                   {group.items.map((item) => {
                     const active = pathname === item.href;
@@ -84,8 +95,10 @@ export function DocsSidebar() {
                           onClick={() => setOpen(false)}
                           aria-current={active ? "page" : undefined}
                           className={cx(
-                            "block rounded-lg px-3 py-2 text-[14px] transition",
-                            active ? "bg-ink/[0.06] font-medium text-ink" : "text-muted hover:bg-ink/[0.035] hover:text-ink",
+                            "block border-l-2 px-3 py-2 text-[13.5px] transition",
+                            active
+                              ? "border-white bg-white/[0.05] font-medium text-ink"
+                              : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
                           )}
                         >
                           {item.label}
@@ -101,12 +114,25 @@ export function DocsSidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-[228px] shrink-0 lg:block">
+      <aside className="hidden w-[240px] shrink-0 lg:block">
         <div className="sticky top-24">
-          <nav aria-label="Docs" className="space-y-6">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="Search docs"
+            className="mb-7 flex w-full cursor-pointer items-center justify-between gap-2 rounded-[2px] border border-line-2 bg-panel px-3 py-2.5 text-left text-[12.5px] text-muted transition hover:border-white/30 hover:text-ink"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              Search docs…
+            </span>
+            <span className="kbd">⌘K</span>
+          </button>
+
+          <nav aria-label="Docs" className="space-y-7">
             {GROUPS.map((group) => (
               <div key={group.label}>
-                <p className="px-3 font-mono text-[10.5px] tracking-[0.14em] text-muted uppercase">{group.label}</p>
+                <p className="px-3 font-mono text-[10px] tracking-[0.2em] text-muted-2 uppercase">{group.label}</p>
                 <ul className="mt-2 space-y-0.5">
                   {group.items.map((item) => {
                     const active = pathname === item.href;
@@ -116,10 +142,10 @@ export function DocsSidebar() {
                           href={item.href}
                           aria-current={active ? "page" : undefined}
                           className={cx(
-                            "block rounded-lg px-3 py-1.5 text-[13.5px] transition",
+                            "block border-l-2 px-3 py-1.5 text-[13px] transition",
                             active
-                              ? "bg-ink/[0.06] font-medium text-ink"
-                              : "text-muted hover:bg-ink/[0.035] hover:text-ink",
+                              ? "border-white bg-white/[0.05] font-medium text-ink"
+                              : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
                           )}
                         >
                           {item.label}
@@ -132,7 +158,7 @@ export function DocsSidebar() {
             ))}
           </nav>
 
-          <div className="mt-8 rounded-xl border border-line bg-white/70 p-3.5">
+          <div className="mt-8 rounded-[2px] border border-line bg-panel p-3.5">
             <StatusPill />
             <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
               QrioSera-1 upstream ·{" "}

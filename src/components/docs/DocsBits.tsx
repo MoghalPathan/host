@@ -15,22 +15,22 @@ export function PageHead({
   lead: ReactNode;
 }) {
   return (
-    <header className="mb-9 border-b border-line pb-8">
+    <header className="mb-10 border-b border-line pb-8">
       <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-3 font-serif text-[38px] leading-[1.06] tracking-[-0.028em] text-ink sm:text-[44px]">
+      <h1 className="mt-3 font-display text-[44px] leading-[0.95] font-semibold tracking-[0.01em] text-ink uppercase sm:text-[54px]">
         {title}
       </h1>
-      <p className="mt-4 text-[16.5px] leading-[1.72] text-ink-soft">{lead}</p>
+      <p className="mt-5 max-w-2xl text-[16.5px] leading-[1.72] text-ink-soft">{lead}</p>
     </header>
   );
 }
 
 export function EndpointBadge({ method, path }: { method: "GET" | "POST"; path: string }) {
   return (
-    <div className="my-5 inline-flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-sm">
+    <div className="my-5 inline-flex flex-wrap items-center gap-3 rounded-[2px] border border-line-2 bg-panel px-3.5 py-2.5">
       <span
         className={cx(
-          "rounded-md px-2 py-1 font-mono text-[11px] font-semibold tracking-wide",
+          "rounded-[2px] px-2 py-1 font-mono text-[10.5px] font-semibold tracking-[0.14em] uppercase",
           method === "POST" ? "bg-accent-soft text-accent-deep" : "bg-good-soft text-good",
         )}
       >
@@ -51,17 +51,17 @@ export function Callout({
   children: ReactNode;
 }) {
   const styles = {
-    info: "border-accent/20 bg-accent-soft/60 text-accent-deep",
-    warn: "border-warn/20 bg-warn-soft text-warn",
-    good: "border-good/20 bg-good-soft text-good",
+    info: "border-accent/25 bg-accent-soft/50 text-accent-deep",
+    warn: "border-warn/25 bg-warn-soft text-warn",
+    good: "border-good/25 bg-good-soft text-good",
   }[tone];
   const Icon = tone === "warn" ? TriangleAlert : tone === "good" ? CircleCheck : Info;
   return (
-    <div className={cx("my-6 flex gap-3 rounded-xl border px-4 py-3.5 text-[14px] leading-[1.68]", styles)}>
+    <div className={cx("my-6 flex gap-3 rounded-[2px] border px-4 py-3.5 text-[14px] leading-[1.68]", styles)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0">
-        {title ? <div className="mb-0.5 font-semibold">{title}</div> : null}
-        <div className="[&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:border [&_code]:border-current/15 [&_code]:bg-white/50 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.86em]">
+        {title ? <div className="mb-0.5 font-semibold tracking-[0.02em] uppercase">{title}</div> : null}
+        <div className="[&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-[2px] [&_code]:border [&_code]:border-current/20 [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.86em]">
           {children}
         </div>
       </div>
@@ -146,16 +146,16 @@ export function NextLinks({
           <Link
             key={link.href}
             href={link.href}
-            className="card group block !rounded-2xl !p-5 text-ink no-underline transition hover:border-ink/20"
+            className="group block rounded-[2px] border border-line bg-panel p-5 text-ink no-underline transition hover:border-white/30 hover:bg-panel-2"
           >
-            <span className="flex items-center justify-between gap-3 text-[14.5px] font-medium text-ink">
+            <span className="flex items-center justify-between gap-3 text-[12px] font-semibold tracking-[0.14em] text-ink uppercase">
               {link.title}
               <ArrowRight
-                className="h-4 w-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent"
+                className="h-4 w-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-white"
                 aria-hidden="true"
               />
             </span>
-            <span className="mt-1.5 block text-[13px] leading-relaxed text-muted">{link.blurb}</span>
+            <span className="mt-2 block font-sans text-[13px] leading-relaxed text-muted normal-case">{link.blurb}</span>
           </Link>
         ))}
       </div>

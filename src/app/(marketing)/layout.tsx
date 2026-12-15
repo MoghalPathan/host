@@ -8,7 +8,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
   return (
     <>
       <SiteHeader user={user} />
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="flex flex-1 flex-col pt-16">{children}</main>
       <SiteFooter />
     </>
   );

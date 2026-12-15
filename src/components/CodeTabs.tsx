@@ -24,7 +24,7 @@ export function CodeTabs({ tabs, className }: { tabs: CodeTab[]; className?: str
   return (
     <div
       className={cx(
-        "overflow-hidden rounded-2xl border border-night-line bg-night text-night-text shadow-[var(--shadow-float)]",
+        "overflow-hidden rounded-[2px] border border-night-line bg-night text-night-text shadow-[var(--shadow-float)]",
         className,
       )}
     >
@@ -40,10 +40,10 @@ export function CodeTabs({ tabs, className }: { tabs: CodeTab[]; className?: str
                 aria-selected={selected}
                 onClick={() => setActiveId(tab.id)}
                 className={cx(
-                  "cursor-pointer rounded-lg px-3 py-1.5 font-mono text-[11.5px] whitespace-nowrap transition",
+                  "cursor-pointer rounded-[2px] px-3 py-1.5 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap uppercase transition",
                   selected
-                    ? "bg-white/10 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.07)_inset]"
-                    : "text-night-muted hover:bg-white/5 hover:text-white",
+                    ? "bg-white text-black"
+                    : "text-night-muted hover:bg-white/[0.06] hover:text-white",
                 )}
               >
                 {tab.label}
