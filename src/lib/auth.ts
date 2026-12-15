@@ -153,6 +153,94 @@ export async function requireSession(req: NextRequest): Promise<ActiveSession> {
   return session;
 }
 
+/* ───────────────────────────── account management ───────────────────────────── */
+
+function cleanName(value: unknown): string {
+  const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (name.length < 1) {
+    throw new ApiError(400, "invalid_request_error", "invalid_name", "Enter your name.", { param: "name" });
+  }
+  if ([...name].length > 60) {
+    throw new ApiError(400, "invalid_request_error", "invalid_name", "Name must be 60 characters or fewer.", { param: "name" });
+  }
+  return name;
+}
+
+function checkNewPassword(value: unknown): string {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < 8) {
+    throw new ApiError(400, "invalid_request_error", "weak_password", "New password must be at least 8 characters.", {
+      param: "new_password",
+    });
+  }
+  if (password.length > 200) {
+    throw new ApiError(400, "invalid_request_error", "weak_password", "New password must be 200 characters or fewer.", {
+      param: "new_password",
+    });
+  }
+  return password;
+}
+
+/** Updates the display name of the signed-in user. */
+export async function updateAccountName(db: Client, userId: string, rawName: unknown): Promise<AuthUser> {
+  const name = cleanName(rawName);
+  await dbRun(db, "UPDATE users SET name = ? WHERE id = ?", [name, userId]);
+  const row = await dbGet<AuthUser>(db, "SELECT id, email, name, created_at FROM users WHERE id = ? LIMIT 1", [userId]);
+  if (!row) throw new ApiError(404, "invalid_request_error", "account_not_found", "Account not found.");
+  return { ...row, created_at: Number(row.created_at) };
+}
+
+/**
+ * Changes the password after verifying the current one. Every other session for the
+ * account is signed out; the session that made the change stays valid.
+ */
+export async function changeAccountPassword(
+  db: Client,
+  session: ActiveSession,
+  rawCurrent: unknown,
+  rawNext: unknown,
+): Promise<void> {
+  const current = typeof rawCurrent === "string" ? rawCurrent : "";
+  const next = checkNewPassword(rawNext);
+  const row = await dbGet<{ password_hash: string }>(db, "SELECT password_hash FROM users WHERE id = ? LIMIT 1", [
+    session.user.id,
+  ]);
+  if (!row || !(await verifyPassword(current, row.password_hash))) {
+    throw new ApiError(401, "authentication_error", "invalid_current_password", "Current password is incorrect.", {
+      param: "current_password",
+    });
+  }
+  if (current === next) {
+    throw new ApiError(400, "invalid_request_error", "password_unchanged", "Choose a password that differs from the current one.", {
+      param: "new_password",
+    });
+  }
+  const hash = await hashPassword(next);
+  await dbRun(db, "UPDATE users SET password_hash = ? WHERE id = ?", [hash, session.user.id]);
+  await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [session.user.id, session.tokenHash]);
+}
+
+/**
+ * Permanently deletes the account after verifying the password. Removes the user's
+ * keys, sessions, request logs and published showcase stories with it.
+ */
+export async function deleteAccount(db: Client, session: ActiveSession, rawPassword: unknown): Promise<void> {
+  const password = typeof rawPassword === "string" ? rawPassword : "";
+  const row = await dbGet<{ password_hash: string }>(db, "SELECT password_hash FROM users WHERE id = ? LIMIT 1", [
+    session.user.id,
+  ]);
+  if (!row || !(await verifyPassword(password, row.password_hash))) {
+    throw new ApiError(401, "authentication_error", "invalid_current_password", "Password is incorrect.", {
+      param: "password",
+    });
+  }
+  await dbRun(db, "DELETE FROM showcase WHERE user_id = ?", [session.user.id]);
+  await dbRun(db, "DELETE FROM request_logs WHERE user_id = ?", [session.user.id]);
+  await dbRun(db, "DELETE FROM api_keys WHERE user_id = ?", [session.user.id]);
+  await dbRun(db, "DELETE FROM sessions WHERE user_id = ?", [session.user.id]);
+  await dbRun(db, "DELETE FROM users WHERE id = ?", [session.user.id]);
+}
+
 /* ───────────────────────────── input validation ───────────────────────────── */
 
 export function normalizeEmail(value: unknown): string {

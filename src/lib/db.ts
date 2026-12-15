@@ -54,6 +54,20 @@ const SCHEMA: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_logs_user ON request_logs(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_logs_key ON request_logs(key_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_logs_client ON request_logs(client_hash, created_at)`,
+  `CREATE TABLE IF NOT EXISTS showcase (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    continuation TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_showcase_created ON showcase(created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_showcase_user ON showcase(user_id)`,
 ];
 
 function openClient(): Client {

@@ -9,7 +9,7 @@ import type { Client } from "@libsql/client";
 import { dbAll, dbGet, dbRun } from "./db";
 import { LIMITS } from "./model-info";
 import { ApiError, rateLimitHeaders } from "./http";
-import type { UsageDay, UsageKeyStat, UsageLogRow, UsageSummary, UsageTotals } from "./dto";
+import type { PlatformStats, UsageDay, UsageKeyStat, UsageLogRow, UsageSummary, UsageTotals } from "./dto";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -360,5 +360,66 @@ export async function getUsageSummary(db: Client, userId: string, daysInput = 14
     keys,
     recent,
     active_keys: Number(active?.c ?? 0),
+  };
+}
+
+/** Request-log rows for CSV export: same visibility rules as the usage page (own logs, 429s excluded). */
+export async function getUsageLogsForExport(db: Client, userId: string, daysInput = 14): Promise<UsageLogRow[]> {
+  const days = Math.min(Math.max(Math.floor(daysInput) || 14, 1), 90);
+  const since = Date.now() - days * DAY_MS;
+  const rows = await dbAll<UsageLogRow>(
+    db,
+    `SELECT r.id, r.created_at, r.source, r.status, r.error_code, r.prompt_tokens, r.completion_tokens,
+            r.latency_ms, r.prompt_preview, r.key_id, k.name AS key_name, k.prefix AS key_prefix
+       FROM request_logs r
+       LEFT JOIN api_keys k ON k.id = r.key_id
+      WHERE r.user_id = ? AND r.source IN ('api', 'playground') AND r.status != 429 AND r.created_at >= ?
+      ORDER BY r.created_at DESC
+      LIMIT 5000`,
+    [userId, since],
+  );
+  return rows.map((r) => ({
+    ...r,
+    created_at: Number(r.created_at),
+    status: Number(r.status),
+    prompt_tokens: Number(r.prompt_tokens ?? 0),
+    completion_tokens: Number(r.completion_tokens ?? 0),
+    latency_ms: Number(r.latency_ms ?? 0),
+  }));
+}
+
+/**
+ * Public, aggregate platform telemetry for the Mission Control status page.
+ * Counts only; no prompts, keys or account identifying data. 429 responses are excluded.
+ */
+export async function getPublicPlatformStats(db: Client): Promise<PlatformStats> {
+  const row = await dbGet<{
+    total_requests: number;
+    successful_generations: number;
+    completion_tokens: number;
+    avg_latency_ms: number | null;
+    requests_24h: number;
+    first_request_at: number | null;
+  }>(
+    db,
+    `SELECT COUNT(*) AS total_requests,
+            COALESCE(SUM(CASE WHEN status = 200 THEN 1 ELSE 0 END), 0) AS successful_generations,
+            COALESCE(SUM(CASE WHEN status = 200 THEN completion_tokens ELSE 0 END), 0) AS completion_tokens,
+            AVG(CASE WHEN status = 200 THEN latency_ms END) AS avg_latency_ms,
+            COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS requests_24h,
+            MIN(created_at) AS first_request_at
+       FROM request_logs
+      WHERE status != 429`,
+    [Date.now() - DAY_MS],
+  );
+  return {
+    total_requests: Number(row?.total_requests ?? 0),
+    successful_generations: Number(row?.successful_generations ?? 0),
+    completion_tokens: Number(row?.completion_tokens ?? 0),
+    avg_latency_ms:
+      row?.avg_latency_ms === null || row?.avg_latency_ms === undefined ? null : Math.round(Number(row.avg_latency_ms)),
+    requests_24h: Number(row?.requests_24h ?? 0),
+    first_request_at:
+      row?.first_request_at === null || row?.first_request_at === undefined ? null : Number(row.first_request_at),
   };
 }

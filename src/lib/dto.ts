@@ -133,6 +133,38 @@ export interface StatusResponse {
   model: { id: string; name: string };
   limits: { requests_per_minute: number; requests_per_day: number; max_new_tokens: number };
   checked_at: number;
+  /** Public aggregate telemetry for the Mission Control page (counts only, 429s excluded). */
+  stats: PlatformStats;
+}
+
+export interface PlatformStats {
+  /** All generations that reached the model gateway (API, playground and public demo), excluding 429s. */
+  total_requests: number;
+  successful_generations: number;
+  completion_tokens: number;
+  avg_latency_ms: number | null;
+  requests_24h: number;
+  first_request_at: number | null;
+}
+
+export interface ShowcaseParams {
+  max_new_tokens: number;
+  temperature: number;
+  top_k: number;
+}
+
+export interface ShowcaseItem {
+  id: string;
+  title: string;
+  prompt: string;
+  continuation: string;
+  params: ShowcaseParams;
+  prompt_tokens: number;
+  completion_tokens: number;
+  author_name: string;
+  created_at: number;
+  /** True when the signed-in viewer published this item. */
+  mine: boolean;
 }
 
 export interface TokenizeResponse {

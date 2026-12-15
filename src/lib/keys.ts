@@ -181,6 +181,36 @@ export async function revokeApiKey(db: Client, userId: string, keyId: string): P
   return toView(row);
 }
 
+/**
+ * Replaces the secret of an active key in place. The key id, name, creation date and
+ * rate-limit windows stay the same; the old secret stops working immediately and the
+ * new secret is returned exactly once.
+ */
+export async function rotateApiKey(db: Client, userId: string, keyId: string): Promise<CreateKeyResponse | null> {
+  const row = await findOwnedKey(db, userId, keyId);
+  if (!row) return null;
+  if (row.revoked_at !== null) {
+    throw new ApiError(
+      400,
+      "invalid_request_error",
+      "key_revoked",
+      "Revoked keys can’t be rotated. Create a new key instead.",
+    );
+  }
+  const secret = generateKeySecret();
+  await dbRun(
+    db,
+    `UPDATE api_keys
+        SET prefix = ?, last4 = ?, key_hash = ?, last_used_at = NULL
+      WHERE id = ? AND user_id = ? AND revoked_at IS NULL`,
+    [secret.prefix, secret.last4, secret.hash, keyId, userId],
+  );
+  return {
+    key: toView({ ...row, prefix: secret.prefix, last4: secret.last4, key_hash: secret.hash, last_used_at: null }),
+    secret: secret.raw,
+  };
+}
+
 export async function deleteApiKey(db: Client, userId: string, keyId: string): Promise<void> {
   const row = await findOwnedKey(db, userId, keyId);
   if (!row) {
