@@ -18,7 +18,10 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
   const [metric, setMetric] = useState<Metric>("requests");
 
   const values = series.map((d) => (metric === "requests" ? d.requests : d.tokens));
-  const max = Math.max(1, ...values);
+  const peak = Math.max(0, ...values);
+  // Round the axis ceiling up to four even integer steps so tick labels never repeat.
+  const tickStep = Math.max(1, Math.ceil(Math.max(1, peak) / 4));
+  const max = tickStep * 4;
   const total = values.reduce((sum, v) => sum + v, 0);
   const step = Math.max(1, Math.ceil(series.length / 7));
 
@@ -28,7 +31,7 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
         <div
           role="group"
           aria-label="Chart metric"
-          className="inline-flex rounded-full border border-line bg-paper p-0.5"
+          className="inline-flex rounded-[2px] border border-line-2 bg-panel-2 p-0.5"
         >
           {(
             [
@@ -44,8 +47,8 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
                 onClick={() => setMetric(value)}
                 aria-pressed={active}
                 className={cx(
-                  "cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-medium transition",
-                  active ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink",
+                  "cursor-pointer rounded-[2px] px-3.5 py-1.5 font-mono text-[10.5px] tracking-[0.08em] uppercase transition",
+                  active ? "bg-ink text-paper" : "text-muted hover:text-ink",
                 )}
               >
                 {label}
@@ -57,7 +60,7 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
           {metric === "requests"
             ? `${formatNumber(total)} requests`
             : `${formatNumber(total)} completion tokens`}{" "}
-          · peak {formatCompact(max)}/day
+          · peak {formatCompact(peak)}/day
         </p>
       </div>
 
@@ -111,24 +114,24 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
                   >
                     {value > 0 ? (
                       <div
-                        className="relative w-full rounded-t-[5px] bg-accent/80 transition group-hover:bg-accent group-focus-visible:bg-accent-strong"
+                        className="relative w-full rounded-t-[2px] bg-accent/80 transition group-hover:bg-accent group-focus-visible:bg-accent-strong"
                         style={{ height: `${pct}%` }}
                       >
                         {d.errors > 0 ? (
                           <span
-                            className="absolute inset-x-0 top-0 h-[4px] rounded-t-[5px] bg-bad"
+                            className="absolute inset-x-0 top-0 h-[4px] rounded-t-[2px] bg-bad"
                             aria-hidden="true"
                           />
                         ) : null}
                       </div>
                     ) : (
-                      <div className="h-[2px] w-full rounded-full bg-line-2" aria-hidden="true" />
+                      <div className="h-[2px] w-full bg-line-2" aria-hidden="true" />
                     )}
 
                     {/* Tooltip */}
                     <div
                       className={cx(
-                        "pointer-events-none absolute bottom-full z-20 mb-2 hidden w-max rounded-xl bg-ink px-3 py-2 text-left font-mono text-[10.5px] leading-relaxed text-paper shadow-[var(--shadow-float)] group-hover:block group-focus-visible:block",
+                        "pointer-events-none absolute bottom-full z-20 mb-2 hidden w-max rounded-[2px] border border-white/15 bg-[#14161c] px-3 py-2 text-left font-mono text-[10.5px] leading-relaxed text-ink-soft shadow-[var(--shadow-float)] group-hover:block group-focus-visible:block",
                         tooltipAlign,
                       )}
                     >
@@ -160,18 +163,18 @@ export function UsageChart({ series }: { series: UsageDay[] }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-accent/80" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-[1px] bg-accent/80" aria-hidden="true" />
           {metric === "requests" ? "Requests per UTC day" : "Completion tokens per UTC day"}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-2.5 rounded-sm bg-bad" aria-hidden="true" />
+          <span className="h-1.5 w-2.5 rounded-[1px] bg-bad" aria-hidden="true" />
           Days with failed requests (red cap)
         </span>
         <span className="ml-auto hidden text-muted-2 sm:inline">Hover or focus a bar for details</span>
       </div>
 
       {total === 0 ? (
-        <p className="mt-3 rounded-xl border border-dashed border-line-2 bg-paper/60 px-4 py-3 text-center text-[12.5px] text-muted">
+        <p className="mt-3 rounded-[2px] border border-dashed border-line-2 bg-white/[0.02] px-4 py-3 text-center text-[12.5px] text-muted">
           No {metric === "requests" ? "requests" : "tokens"} recorded in this window yet — generate something in the
           Playground or call the API.
         </p>

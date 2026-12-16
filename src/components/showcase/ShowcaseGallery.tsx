@@ -1,0 +1,166 @@
+"use client";
+
+// Public showcase gallery: stories users chose to publish from the playground, with owner-only delete.
+
+import { useState } from "react";
+import Link from "next/link";
+import { CircleAlert, Feather, Globe, Trash2, TriangleAlert, X } from "lucide-react";
+import type { ApiErrorBody, ShowcaseItem } from "@/lib/dto";
+import { cx, formatDate, formatNumber } from "@/lib/format";
+
+function errorMessageOf(data: unknown, fallback: string): string {
+  const body = data as ApiErrorBody | null;
+  return body?.error?.message || fallback;
+}
+
+export function ShowcaseGallery({
+  initialItems,
+  signedIn,
+}: {
+  initialItems: ShowcaseItem[];
+  signedIn: boolean;
+}) {
+  const [items, setItems] = useState<ShowcaseItem[]>(initialItems);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(item: ShowcaseItem) {
+    if (deletingId) return;
+    setDeletingId(item.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/showcase/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok && res.status !== 404) {
+        setError(errorMessageOf(data, `Could not remove the story (HTTP ${res.status}).`));
+        setDeletingId(null);
+        return;
+      }
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+    } catch {
+      setError("Couldn’t reach the server. Check your connection and try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  return (
+    <div>
+      {error ? (
+        <div
+          role="alert"
+          className="mb-6 flex items-start justify-between gap-3 rounded-[2px] border border-bad/25 bg-bad-soft px-4 py-3 text-[13px] leading-relaxed text-bad"
+        >
+          <span className="flex items-start gap-2.5">
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[2px] transition hover:bg-bad/10"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center justify-center border border-dashed border-line-2 bg-white/[0.015] px-6 py-20 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-white/70">
+            <Feather className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <p className="mt-5 font-serif text-[28px] leading-[1.02] text-ink">No stories published yet.</p>
+          <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-muted">
+            The showcase is opt-in. Generate a story in the playground, and if you like it, press{" "}
+            <span className="font-medium text-ink-soft">Publish</span> — it will appear here with your name and the
+            settings that produced it. Nothing is shared otherwise.
+          </p>
+          <Link
+            href={signedIn ? "/playground" : "/login?next=/playground"}
+            className="btn btn-primary mt-6 h-10 px-5"
+          >
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            {signedIn ? "Open the playground" : "Sign in to publish"}
+          </Link>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((item) => {
+            const busy = deletingId === item.id;
+            return (
+              <article
+                key={item.id}
+                className="flex flex-col overflow-hidden rounded-[2px] border border-white/10 bg-panel transition hover:border-white/25"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-display text-[22px] leading-none font-semibold tracking-[0.02em] text-ink uppercase">
+                      {item.title}
+                    </h2>
+                    <p className="mt-2 font-mono text-[10px] tracking-[0.14em] text-muted uppercase">
+                      {item.author_name} · {formatDate(item.created_at)}
+                    </p>
+                  </div>
+                  {item.mine ? (
+                    <span className="shrink-0 rounded-[2px] border border-white/15 bg-white/[0.04] px-2 py-1 font-mono text-[9.5px] tracking-[0.12em] text-white/70 uppercase">
+                      Yours
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex-1 px-5 py-5">
+                  <p className="font-serif text-[18px] leading-[1.6] text-white/55">
+                    {item.prompt}
+                    <span className="text-ink">{item.continuation}</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-5 py-3.5 font-mono text-[10px] text-muted">
+                  <span className="rounded-[2px] border border-line-2 bg-white/[0.02] px-2 py-0.5">
+                    max_new_tokens {item.params.max_new_tokens}
+                  </span>
+                  <span className="rounded-[2px] border border-line-2 bg-white/[0.02] px-2 py-0.5">
+                    temp {item.params.temperature.toFixed(2)}
+                  </span>
+                  <span className="rounded-[2px] border border-line-2 bg-white/[0.02] px-2 py-0.5">
+                    top_k {item.params.top_k}
+                  </span>
+                  <span className="ml-auto whitespace-nowrap text-muted-2">
+                    {formatNumber(item.prompt_tokens)} in · {formatNumber(item.completion_tokens)} out
+                  </span>
+                </div>
+
+                {item.mine ? (
+                  <div className="border-t border-line bg-white/[0.015] px-5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => void remove(item)}
+                      disabled={busy || deletingId !== null}
+                      className={cx(
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-bad/25 px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-bad uppercase transition hover:border-bad/50 hover:bg-bad-soft disabled:cursor-not-allowed disabled:opacity-50",
+                      )}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {busy ? "Removing…" : "Remove from showcase"}
+                    </button>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {items.length > 0 ? (
+        <p className="mt-8 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-2" aria-hidden="true" />
+          Every story here was generated by QrioSera-1 and published on purpose by its author. Stories are theirs — remove
+          yours any time with the button on the card. The model is a small story model, so expect simple children’s-story
+          prose, not essays.
+        </p>
+      ) : null}
+    </div>
+  );
+}

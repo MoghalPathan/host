@@ -103,7 +103,7 @@ export default async function DashboardOverviewPage() {
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="eyebrow">Overview</p>
-          <h1 className="mt-2.5 font-serif text-[32px] leading-[1.08] tracking-[-0.026em] text-ink sm:text-[38px]">
+          <h1 className="mt-3 font-serif text-[38px] leading-[0.95] tracking-[0.01em] text-ink sm:text-[46px]">
             Welcome back, {firstName}.
           </h1>
           <p className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft">
@@ -123,14 +123,14 @@ export default async function DashboardOverviewPage() {
 
       {/* Onboarding when there are no active keys */}
       {activeKeys.length === 0 ? (
-        <section className="relative overflow-hidden rounded-2xl border border-accent/20 bg-accent-soft/70 p-6 sm:p-7">
+        <section className="relative overflow-hidden rounded-[2px] border border-white/12 bg-white/[0.025] p-6 sm:p-7">
           <div
-            className="pointer-events-none absolute -top-24 -right-16 h-[260px] w-[260px] rounded-full bg-accent/15 blur-[80px]"
+            className="pointer-events-none absolute -top-24 -right-16 h-[260px] w-[260px] rounded-[2px] bg-accent/15 blur-[80px]"
             aria-hidden="true"
           />
           <div className="relative">
-            <p className="font-mono text-[10.5px] tracking-[0.16em] text-accent-deep uppercase">First steps</p>
-            <h2 className="mt-2 max-w-2xl font-serif text-[25px] leading-[1.15] tracking-[-0.02em] text-ink sm:text-[28px]">
+            <p className="font-mono text-[10.5px] tracking-[0.22em] text-white/45 uppercase">First steps</p>
+            <h2 className="mt-2 max-w-2xl font-serif text-[28px] leading-[1.02] tracking-[0.01em] text-ink sm:text-[34px]">
               {usage.active_keys === 0 && keys.length === 0
                 ? "Create an API key to call QrioSera-1 from your own apps."
                 : "You have no active API keys — create a new one to keep calling the API."}
@@ -145,7 +145,7 @@ export default async function DashboardOverviewPage() {
                 ["02", "Copy it once", "The full secret is displayed a single time — keep it in an env var."],
                 ["03", "Send a request", "Use it as a Bearer token against POST /v1/generations."],
               ].map(([num, title, body]) => (
-                <li key={num} className="rounded-xl border border-white/70 bg-white/75 px-4 py-3.5">
+                <li key={num} className="rounded-[2px] border border-line bg-white/[0.03] px-4 py-3.5">
                   <span className="font-mono text-[10.5px] tracking-[0.1em] text-accent-deep">{num}</span>
                   <p className="mt-1 text-[13.5px] font-semibold text-ink">{title}</p>
                   <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{body}</p>
@@ -157,7 +157,7 @@ export default async function DashboardOverviewPage() {
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Create API key
               </Link>
-              <Link href="/docs" className="btn btn-outline h-10 bg-white/70">
+              <Link href="/docs" className="btn btn-outline h-10">
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 Read the docs
               </Link>
@@ -172,7 +172,7 @@ export default async function DashboardOverviewPage() {
           <div key={s.label} className="card p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[12px] font-medium tracking-[0.01em] text-muted">{s.label}</p>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-paper text-ink">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-ink">
                 <s.icon className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
@@ -194,7 +194,7 @@ export default async function DashboardOverviewPage() {
             </div>
             <Link
               href="/dashboard/usage"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-medium whitespace-nowrap text-accent-deep transition hover:gap-1.5 hover:text-accent"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[2px] px-2 py-1 text-[12.5px] font-medium whitespace-nowrap text-accent-deep transition hover:gap-1.5 hover:text-accent"
             >
               View usage
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -203,7 +203,7 @@ export default async function DashboardOverviewPage() {
 
           {recent.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-paper text-accent">
+              <span className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-accent">
                 <Feather className="h-5 w-5" aria-hidden="true" />
               </span>
               <p className="mt-4 font-serif text-[21px] text-ink">No requests yet.</p>
@@ -231,7 +231,7 @@ export default async function DashboardOverviewPage() {
                   <li key={row.id} className="flex items-start gap-3 px-5 py-3.5">
                     <span
                       className={cx(
-                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px]",
                         ok ? "bg-good-soft text-good" : "bg-bad-soft text-bad",
                       )}
                       aria-hidden="true"
@@ -288,14 +288,14 @@ export default async function DashboardOverviewPage() {
         {/* Right column */}
         <div className="min-w-0 space-y-6">
           {/* Quickstart */}
-          <section className="relative overflow-hidden rounded-2xl bg-night p-5 text-night-text shadow-[var(--shadow-card)] sm:p-6">
+          <section className="relative overflow-hidden rounded-[2px] bg-night p-5 text-night-text shadow-[var(--shadow-card)] sm:p-6">
             <div
-              className="pointer-events-none absolute -top-20 -right-16 h-[220px] w-[220px] rounded-full bg-accent/25 blur-[90px]"
+              className="pointer-events-none absolute -top-20 -right-16 h-[220px] w-[220px] rounded-[2px] bg-accent/25 blur-[90px]"
               aria-hidden="true"
             />
             <div className="relative">
-              <p className="font-mono text-[10.5px] tracking-[0.16em] text-night-blue uppercase">Quickstart</p>
-              <h2 className="mt-2 font-serif text-[23px] leading-[1.15] tracking-[-0.02em] text-white">
+              <p className="font-mono text-[10.5px] tracking-[0.22em] text-white/50 uppercase">Quickstart</p>
+              <h2 className="mt-2 font-serif text-[26px] leading-[1.05] tracking-[0.01em] text-white">
                 Your first request
               </h2>
               <p className="mt-2 text-[13px] leading-[1.65] text-night-muted">
@@ -332,7 +332,7 @@ export default async function DashboardOverviewPage() {
               </div>
               <Link
                 href="/dashboard/usage"
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-medium whitespace-nowrap text-accent-deep transition hover:gap-1.5 hover:text-accent"
+                className="inline-flex shrink-0 items-center gap-1 rounded-[2px] px-2 py-1 text-[12.5px] font-medium whitespace-nowrap text-accent-deep transition hover:gap-1.5 hover:text-accent"
               >
                 Details
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -350,7 +350,7 @@ export default async function DashboardOverviewPage() {
                   >
                     <div
                       className={cx(
-                        "w-full rounded-t-[4px] transition",
+                        "w-full rounded-t-[2px] transition",
                         d.requests > 0 ? "bg-accent group-hover:bg-accent-strong" : "bg-line-2",
                         d.errors > 0 && d.errors === d.requests && "bg-bad",
                       )}

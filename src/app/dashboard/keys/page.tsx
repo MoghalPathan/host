@@ -33,7 +33,7 @@ export default async function KeysPage({
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="eyebrow">Console · API keys</p>
-          <h1 className="mt-2.5 font-serif text-[32px] leading-[1.08] tracking-[-0.026em] text-ink sm:text-[38px]">
+          <h1 className="mt-3 font-serif text-[38px] leading-[0.95] tracking-[0.01em] text-ink sm:text-[46px]">
             API keys
           </h1>
           <p className="mt-2 max-w-2xl text-[14px] leading-[1.7] text-ink-soft">
@@ -42,7 +42,7 @@ export default async function KeysPage({
             once when you create it, and only a hash is kept on our side.
           </p>
         </div>
-        <Link href="/docs/authentication" className="btn btn-outline h-9 px-4 text-[13px]">
+        <Link href="/docs/authentication" className="btn btn-outline h-10 px-4">
           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
           Authentication guide
         </Link>

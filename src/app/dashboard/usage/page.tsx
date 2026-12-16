@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import {
   Activity,
   ArrowRight,
+  Download,
   Feather,
   Info,
   KeyRound,
@@ -102,7 +103,7 @@ export default async function UsagePage({
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="eyebrow">Console · Usage</p>
-          <h1 className="mt-2.5 font-serif text-[32px] leading-[1.08] tracking-[-0.026em] text-ink sm:text-[38px]">
+          <h1 className="mt-3 font-serif text-[38px] leading-[0.95] tracking-[0.01em] text-ink sm:text-[46px]">
             Usage
           </h1>
           <p className="mt-2 max-w-2xl text-[14px] leading-[1.7] text-ink-soft">
@@ -111,24 +112,35 @@ export default async function UsagePage({
           </p>
         </div>
 
-        <nav aria-label="Date range" className="inline-flex rounded-full border border-line bg-white p-1 shadow-sm">
-          {RANGES.map((r) => {
-            const active = r === days;
-            return (
-              <Link
-                key={r}
-                href={r === 14 ? "/dashboard/usage" : `/dashboard/usage?days=${r}`}
-                aria-current={active ? "true" : undefined}
-                className={cx(
-                  "rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition",
-                  active ? "bg-ink text-paper shadow-sm" : "text-muted hover:text-ink",
-                )}
-              >
-                {r} days
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label="Date range" className="inline-flex rounded-[2px] border border-line-2 bg-panel-2 p-0.5">
+            {RANGES.map((r) => {
+              const active = r === days;
+              return (
+                <Link
+                  key={r}
+                  href={r === 14 ? "/dashboard/usage" : `/dashboard/usage?days=${r}`}
+                  aria-current={active ? "true" : undefined}
+                  className={cx(
+                    "rounded-[2px] px-3.5 py-1.5 font-mono text-[10.5px] tracking-[0.08em] uppercase transition",
+                    active ? "bg-ink text-paper" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {r} days
+                </Link>
+              );
+            })}
+          </nav>
+          <a
+            href={`/api/usage/export?days=${days}`}
+            download
+            className="btn btn-outline h-9 px-3.5"
+            title={`Download a CSV of up to 5,000 request-log rows from the last ${days} days (429 responses excluded)`}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Export CSV
+          </a>
+        </div>
       </header>
 
       {/* Stat cards */}
@@ -137,7 +149,7 @@ export default async function UsagePage({
           <div key={s.label} className="card p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[12px] font-medium tracking-[0.01em] text-muted">{s.label}</p>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-paper text-ink">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-ink">
                 <s.icon className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
@@ -175,7 +187,7 @@ export default async function UsagePage({
             </div>
             <Link
               href="/dashboard/keys"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-medium text-accent-deep transition hover:gap-1.5 hover:text-accent"
+              className="inline-flex items-center gap-1 rounded-[2px] px-2 py-1 text-[12.5px] font-medium text-accent-deep transition hover:gap-1.5 hover:text-accent"
             >
               Manage keys
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -184,7 +196,7 @@ export default async function UsagePage({
 
           {keys.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-10 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-paper text-accent">
+              <span className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-accent">
                 <KeyRound className="h-5 w-5" aria-hidden="true" />
               </span>
               <p className="mt-4 font-serif text-[20px] text-ink">No API keys yet.</p>
@@ -209,7 +221,7 @@ export default async function UsagePage({
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-[13.5px] font-medium text-ink">{k.name}</span>
                             {k.revoked ? (
-                              <span className="rounded-full border border-line bg-paper-2 px-2 py-[1px] font-mono text-[9.5px] tracking-[0.08em] text-muted uppercase">
+                              <span className="rounded-[2px] border border-line bg-paper-2 px-2 py-[1px] font-mono text-[9.5px] tracking-[0.08em] text-muted uppercase">
                                 Revoked
                               </span>
                             ) : null}
@@ -227,9 +239,9 @@ export default async function UsagePage({
                           </p>
                         </div>
                       </div>
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-paper-2">
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-[2px] bg-paper-2">
                         <div
-                          className={cx("h-full rounded-full", k.revoked ? "bg-muted-2" : "bg-accent")}
+                          className={cx("h-full rounded-[2px]", k.revoked ? "bg-muted-2" : "bg-accent")}
                           style={{ width: `${width}%` }}
                         />
                       </div>
@@ -261,7 +273,7 @@ export default async function UsagePage({
           </div>
           <ul className="mt-4 space-y-3 text-[13px] leading-[1.65] text-ink-soft">
             <li className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-accent" aria-hidden="true" />
               <span>
                 <strong className="font-medium text-ink">API calls to /v1/generations</strong> and{" "}
                 <strong className="font-medium text-ink">Playground runs</strong> are logged here — including
@@ -269,7 +281,7 @@ export default async function UsagePage({
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-accent" aria-hidden="true" />
               <span>
                 <strong className="font-medium text-ink">429 responses stay out of your usage</strong> — they aren’t listed
                 or counted here, and they never count toward your rate-limit windows, so retrying after a rate limit
@@ -277,7 +289,7 @@ export default async function UsagePage({
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-accent" aria-hidden="true" />
               <span>
                 <strong className="font-medium text-ink">Not in this log:</strong> the public landing-page demo (rate
                 limited per IP, prompts never stored), <code className="rounded border border-line bg-paper-2 px-1 py-0.5 font-mono text-[11.5px] text-ink">POST /v1/tokenize</code>{" "}
@@ -285,7 +297,7 @@ export default async function UsagePage({
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-accent" aria-hidden="true" />
               <span>
                 <strong className="font-medium text-ink">Token counts</strong> come from the model server for
                 completions and from the same byte-level BPE tokenizer for prompts.{" "}
@@ -299,7 +311,7 @@ export default async function UsagePage({
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-accent" aria-hidden="true" />
               <span>
                 Your live limits: <strong className="font-medium text-ink">{LIMITS.requestsPerMinute} requests/minute per key</strong> and{" "}
                 <strong className="font-medium text-ink">{formatNumber(LIMITS.requestsPerDay)} requests per rolling 24 hours per account</strong>.{" "}
@@ -338,7 +350,7 @@ export default async function UsagePage({
 
         {recent.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-12 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-paper text-accent">
+            <span className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-line bg-white/[0.03] text-accent">
               <Feather className="h-5 w-5" aria-hidden="true" />
             </span>
             <p className="mt-4 font-serif text-[21px] text-ink">No requests logged yet.</p>
@@ -381,7 +393,7 @@ export default async function UsagePage({
                       <td className="px-3 py-3.5">
                         <span
                           className={cx(
-                            "inline-flex rounded-full px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] uppercase",
+                            "inline-flex rounded-[2px] px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] uppercase",
                             row.source === "api"
                               ? "bg-accent-soft text-accent-deep"
                               : "border border-line bg-paper-2 text-ink-soft",
@@ -393,7 +405,7 @@ export default async function UsagePage({
                       <td className="px-3 py-3.5 whitespace-nowrap">
                         <span
                           className={cx(
-                            "inline-flex items-center rounded-full px-2.5 py-1 font-mono text-[10.5px]",
+                            "inline-flex items-center rounded-[2px] px-2.5 py-1 font-mono text-[10.5px]",
                             ok ? "bg-good-soft text-good" : "bg-bad-soft text-bad",
                           )}
                         >
