@@ -36,6 +36,7 @@ yarn-error.log*
 
 # local libSQL / SQLite data
 /.data/
+/deploy/data/
 
 # vercel
 .vercel

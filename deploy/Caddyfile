@@ -1,0 +1,20 @@
+# /etc/caddy/Caddyfile
+#
+# One public hostname, two backends:
+#   /generate, /health  -> the existing QrioSera-1 FastAPI container (unchanged public API)
+#   everything else     -> the QrioSera Platform (Next.js) on 127.0.0.1:3000
+#
+# Caddy keeps managing the TLS certificate automatically.
+
+qriosera.duckdns.org {
+	encode zstd gzip
+
+	@model path /generate /health
+	handle @model {
+		reverse_proxy 127.0.0.1:7860
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}

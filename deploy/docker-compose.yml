@@ -1,0 +1,35 @@
+# QrioSera Platform on the model host (qriosera.duckdns.org)
+#
+# The host already runs the QrioSera-1 FastAPI container on 127.0.0.1:7860 and Caddy
+# on :80/:443. This compose file adds only the platform, on host networking so it can
+# reach the model directly, and binds it to loopback through HOSTNAME=127.0.0.1.
+
+services:
+  platform:
+    image: qriosera-platform:latest
+    container_name: qriosera-platform
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Loopback only: Caddy is the public listener.
+      HOSTNAME: 127.0.0.1
+      QRIOSERA_DATA_DIR: /data
+      # Talk to the model container directly instead of going back out through Caddy.
+      QRIOSERA_UPSTREAM_URL: http://127.0.0.1:7860
+      NEXT_PUBLIC_SITE_URL: https://qriosera.duckdns.org
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s

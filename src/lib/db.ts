@@ -79,8 +79,10 @@ function openClient(): Client {
     });
   }
   // Local development: a SQLite file next to the project.
+  // Production containers mount a persistent volume and set QRIOSERA_DATA_DIR.
   // Vercel's filesystem is read-only except for /tmp, so use that there (non-persistent fallback).
-  const dir = process.env.VERCEL ? "/tmp" : path.join(process.cwd(), ".data");
+  const dir =
+    process.env.QRIOSERA_DATA_DIR?.trim() || (process.env.VERCEL ? "/tmp" : path.join(process.cwd(), ".data"));
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "qriosera.db").replace(/\\/g, "/");
   return createClient({ url: `file:${file}` });
