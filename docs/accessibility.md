@@ -19,12 +19,13 @@ Accessibility is treated as part of the UI contract, not a later pass.
 
 - All actions are native buttons/links or form controls.
 - The playground supports `Ctrl/Cmd + Enter`.
+- The command palette opens with `Ctrl/Cmd + K` or the header/docs search buttons; arrow keys move the selection, Enter opens, Escape closes and returns focus to the page.
 - Modals close with Escape and restore focus to the trigger.
 - Tooltips appear on focus as well as hover.
 
 ## Motion and contrast
 
-Animations are short and decorative; `prefers-reduced-motion` is respected globally. Text colors are chosen to keep readable contrast on paper and night surfaces.
+Animations are short and decorative; `prefers-reduced-motion` is respected globally. Text colors are chosen to keep readable contrast on the dark panels (white/silver text on near-black surfaces with hairline borders); status is never conveyed by color alone — badges also carry text.
 
 ## Verification
 

@@ -362,7 +362,7 @@ export default function ErrorsPage() {
               <code>key_not_found</code>
             </td>
             <td>404</td>
-            <td>Revoking or deleting a key that doesn’t exist on your account.</td>
+            <td>Revoking, rotating or deleting a key that doesn’t exist on your account.</td>
           </tr>
           <tr>
             <td>
@@ -384,6 +384,56 @@ export default function ErrorsPage() {
             </td>
             <td>429</td>
             <td>The public landing-page demo used its {LIMITS.demo.requests} tries for the current 5 minutes.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>key_revoked</code>
+            </td>
+            <td>400</td>
+            <td>Rotating a key that has already been revoked.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_body</code>, <code>invalid_action</code>
+            </td>
+            <td>400</td>
+            <td>A console request sent a malformed body, or an account update used an action other than <code>profile</code> or <code>password</code>.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_current_password</code>
+            </td>
+            <td>401</td>
+            <td>Changing the password or deleting the account with the wrong current password.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>password_unchanged</code>
+            </td>
+            <td>400</td>
+            <td>The new password is the same as the current one.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>showcase_limit_reached</code>
+            </td>
+            <td>400</td>
+            <td>The account already has 25 published showcase stories.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_prompt</code>, <code>prompt_too_long</code>, <code>invalid_continuation</code>,{" "}
+              <code>continuation_too_long</code>, <code>invalid_title</code>
+            </td>
+            <td>400</td>
+            <td>A showcase publish request was missing text or exceeded the prompt, continuation or title limits.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>showcase_not_found</code>
+            </td>
+            <td>404</td>
+            <td>Removing a showcase story that does not exist or belongs to another account.</td>
           </tr>
         </tbody>
         </table>

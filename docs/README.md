@@ -5,7 +5,7 @@ These documents explain how the platform is put together and why the important d
 ## Start here
 
 1. [Architecture](./architecture.md) — the layers and a request from browser to model.
-2. [Database](./database.md) — the four tables and their lifecycle.
+2. [Database](./database.md) — the five tables and their lifecycle.
 3. [Auth](./auth.md) and [API keys](./api-keys.md) — accounts and credentials.
 4. [Gateway](./gateway.md) — validation, upstream calls and error mapping.
 5. [Rate limits](./rate-limits.md) and [Usage](./usage.md) — quotas and the dashboard.
@@ -13,7 +13,8 @@ These documents explain how the platform is put together and why the important d
 ## Feature guides
 
 - [HTTP API](./http-api.md)
-- [Playground](./playground.md)
+- [Playground](./playground.md) (including Showcase publishing)
+- [Mission Control, Showcase and account lifecycle](./features.md) — public status telemetry, opt-in stories, key rotation, account settings, CSV export and the command palette
 - [Frontend](./frontend.md)
 - [Design system](./design-system.md)
 - [Accessibility](./accessibility.md)

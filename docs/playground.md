@@ -25,6 +25,10 @@ The client keeps the active run, an error card, and up to six previous runs. Sel
 
 `Ctrl/Cmd + Enter` submits. The Generate button is disabled while pending or when the prompt is blank/too long.
 
+## Publish to Showcase
+
+Successful runs with non-empty continuation text show a **Publish** button in the output panel. It opens a dialog explaining that the prompt, continuation, sampling settings, token counts and the author's name become public on `/showcase`; the title is optional (the server defaults it to a shortened opening line). Submitting calls `POST /api/showcase` with the current run and shows a **Published · view** link on success; errors such as the 25-story cap are shown inline. Cancelling creates nothing. See [ADR 0012](./decisions/0012-opt-in-showcase.md).
+
 ## Failure UX
 
 A failed request keeps the prompt and settings. `invalid_key` explains that the key was revoked or belongs to another account and offers **Refresh my keys**; a rate limit shows the retry delay.

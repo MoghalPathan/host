@@ -1,10 +1,12 @@
 # Testing
 
-The platform was verified at two levels before handoff.
+The platform is verified at two levels before handoff.
 
-## HTTP contract suite
+## HTTP contract suites
 
-157 checks against a production build (`next start`) covering:
+`verify-api.mjs` (157 checks, v0.1 surface) and `verify-api-v02.mjs` (117 checks, v0.2 surface) run against a production build (`next start`).
+
+The v0.1 suite covers:
 
 - `/health`, `/v1/models`, `/api/status` and CORS.
 - Signup, login, logout and the `/api/auth/me` anonymous contract.
@@ -12,16 +14,29 @@ The platform was verified at two levels before handoff.
 - Generation success, defaults, validation, malformed JSON, body limits and tokenize.
 - Playground attribution, usage math, per-key 20 RPM, demo 6-per-IP, 429 exclusion and deleted-key logs.
 
+The v0.2 suite covers:
+
+- **Rotation** — auth, ownership, `405` on GET, same key id, new secret differs, cleared `last_used_at`, history kept, old secret `401`, hash-only storage, revoked → `400 key_revoked`.
+- **Showcase** — public listing, publish validation and defaults, derived titles, param clamping, token recounting, `mine`, ordering, no `user_id`, owner-only delete, 25-story cap.
+- **Account** — rename trim/collapse and reflected author snapshots, password change (wrong, short, unchanged, other sessions signed out, current session kept), delete-account cascade across all five tables, email reuse.
+- **CSV export** — auth, content type, filename, exact header and row contents, 429/demo/old exclusion, quoting and formula neutralisation, day windows, user isolation.
+- **Status stats** — counters increase with real traffic, 429s excluded, no prompts or emails exposed.
+- **Public pages** — `/status`, `/showcase`, `/changelog` render the real data.
+
 ## Browser suite
 
-161 checks in headless Chrome at 1440×900 and 390×844:
+`ui-test.mjs` (230+ checks) in headless Chrome at 1440x900 and 390x844:
 
 - Landing, live demo exhaustion, all docs pages, login/signup.
 - Auth redirects and `?next=` handling.
-- Key create/reveal/copy/revoke/delete flows and secret absence after closing.
-- Playground presets, sliders, generation, copy, history and invalid-key recovery.
-- Usage ranges, metric toggle, tooltips, seeded multi-day history, mobile tables.
-- Logout, wrong-password error and deep-link login.
+- Command palette: header/docs triggers, `Ctrl+K`, filtering, empty state, keyboard navigation.
+- Mission Control `/status`, `/changelog`, and the logged-out `/showcase` empty state.
+- Key create/reveal/copy/rotate/revoke/delete flows and secret absence after closing.
+- Playground presets, sliders, generation, copy, history, invalid-key recovery and publishing to the Showcase.
+- Showcase owner card and removal.
+- Usage ranges, metric toggle, tooltips, seeded multi-day history, CSV download, mobile tables.
+- Account settings: profile validation and save, wrong/mismatched/valid password change, delete-account dialog cancel and wrong password.
+- Logout, wrong-password error, deep-link login and destructive account deletion.
 
 The suites also assert no unexpected console errors, page errors or horizontal overflow.
 

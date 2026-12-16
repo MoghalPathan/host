@@ -8,17 +8,17 @@ QrioSera Platform is a single Next.js application. There is no separate backend 
 | --- | --- | --- |
 | UI | `src/components`, `src/app/**/page.tsx` | Render pages, forms and charts; call same-origin APIs. |
 | Route handlers | `src/app/api`, `src/app/v1`, `src/app/health` | Authenticate, validate, rate-limit and serialize. |
-| Domain | `src/lib/auth.ts`, `keys.ts`, `usage.ts`, `gateway.ts` | Sessions, keys, quotas, upstream calls. |
+| Domain | `src/lib/auth.ts`, `keys.ts`, `usage.ts`, `showcase.ts`, `gateway.ts` | Sessions, keys, quotas, showcase stories, upstream calls. |
 | Persistence | `src/lib/db.ts` | libSQL client, schema and typed query helpers. |
 | Upstream | `QRIOSERA_UPSTREAM_URL` | The live QrioSera-1 inference server. |
 
 ## Route groups
 
-- `(marketing)` — landing, docs, login and signup. Uses `SiteHeader` + `SiteFooter` and a `<main>` landmark.
+- `(marketing)` — landing, `/status` (Mission Control), `/showcase`, `/changelog`, docs, login and signup. Uses `SiteHeader` + `SiteFooter` and a `<main>` landmark.
 - `(app)` — the playground. Uses `SiteHeader` only so the page can fill the viewport.
 - `dashboard` — its own `DashboardShell`; no marketing header or footer.
 
-The root layout only owns `<html>`, `<body>`, fonts and metadata. This keeps each area free to choose its own chrome.
+The root layout only owns `<html>`, `<body>`, self-hosted font CSS, metadata and the global command palette listener. This keeps each area free to choose its own chrome.
 
 ## A generation request
 

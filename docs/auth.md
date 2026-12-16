@@ -1,6 +1,6 @@
 # Authentication
 
-Accounts are email + password. There is no third-party auth service and no password reset flow yet.
+Accounts are email + password. There is no third-party auth service, email-based password reset or email change yet.
 
 ## Password hashing
 
@@ -24,8 +24,16 @@ The cookie is named `qs_session`, is `httpOnly`, `sameSite=lax`, `path=/`, and i
 | `POST /api/auth/login` | Normalize email, verify scrypt hash, create session. Unknown emails still run a dummy hash to equalize timing. |
 | `POST /api/auth/logout` | Delete the current session row and clear the cookie. |
 | `GET /api/auth/me` | Always `200` with `{ authenticated, user }`; anonymous is a valid state, not an error. |
+| `PATCH /api/account` | `{ action: "profile", name }` renames the account (1–60 chars); `{ action: "password", current_password, new_password }` changes the password. |
+| `DELETE /api/account` | Requires the current password in `{ password }`; deletes the account and all its data, then clears the cookie. |
 
 Protected pages call `getCurrentUser()` on the server and redirect to `/login?next=…`. Dashboard APIs use `requireSession()` and return `401 not_authenticated`.
+
+## Account settings
+
+- **Name** (`updateAccountName`): trimmed and whitespace-collapsed, 1–60 characters. The new name is used for the dashboard and as the author snapshot for future showcase stories; existing stories keep the name they were published under.
+- **Password** (`changeAccountPassword`): verifies the current password (wrong one is `401 invalid_current_password`), rejects the same password (`400 password_unchanged`), hashes the new one with the same scrypt format and deletes every other session row for the user while keeping the current session.
+- **Delete** (`deleteAccount`): verifies the password (`401 invalid_current_password`), then deletes the user's showcase stories, request logs, API keys, sessions and users row. Every session is invalid afterwards and the email becomes available again.
 
 ## Invariants
 

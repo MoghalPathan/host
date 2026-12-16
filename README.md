@@ -1,6 +1,6 @@
 # QrioSera Platform
 
-The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story model trained from scratch on 500,000 TinyStories. It gives the model an OpenAI-Platform-style front door: accounts, API keys, a live playground, real usage logs, reference docs, and a public HTTP API anyone can call with a key.
+The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story model trained from scratch on 500,000 TinyStories. It gives the model an OpenAI-Platform-style front door: accounts, API keys, a live playground, real usage logs, reference docs, and a public HTTP API anyone can call with a key — wrapped in a dark, SpaceX-inspired flight-deck interface with a Mission Control status board, an opt-in Showcase gallery and a ⌘K command palette.
 
 - **Model repo:** [MoghalPathan/QrioSera](https://github.com/MoghalPathan/QrioSera) (Apache-2.0)
 - **Weights:** [MoghalPathan/QrioSera-1](https://huggingface.co/MoghalPathan/QrioSera-1)
@@ -10,11 +10,16 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 
 ## What's included
 
-- **Landing page + live demo** — try the model without an account, capped at 6 tries per 5 minutes per hashed IP.
+- **Landing page + live demo** — full-bleed hero and a real live demo capped at 6 tries per 5 minutes per hashed IP, plus numbered sections for capabilities, API, model card, pricing and FAQ.
+- **Mission Control** (`/status`) — live platform checks, a real health probe of the QrioSera-1 inference server, aggregate usage telemetry (counts only, 429s excluded) and published limits, with 30-second auto-refresh.
+- **Showcase** (`/showcase`) — opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove one.
+- **Changelog** (`/changelog`) — plain-language release notes for what actually shipped.
+- **Command palette** — ⌘K / Ctrl+K (or the header and docs search buttons) to jump across docs, platform pages, console screens and account pages; arrow keys + Enter.
 - **Docs** — eight pages covering authentication, generations, tokenize, models, rate limits, errors, and Python/Node/browser/curl examples. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
 - **Auth** — email/password sign-up and sign-in with scrypt hashing, opaque server-side sessions (SHA-256 at rest) and a 30-day `httpOnly` cookie.
-- **Dashboard** — overview, API keys (create, one-time reveal, revoke, delete; max 10 active), usage charts (7/14/30 days, requests or tokens, failed-request markers), per-key breakdown and a recent-requests log.
-- **Playground** — session-authenticated generation with starter prompts, `max_new_tokens` / `temperature` / `top_k` sliders, API-key attribution, session history, copy buttons and keyboard shortcut (`Ctrl/Cmd + Enter`).
+- **Dashboard** — overview, API keys (create with one-time reveal, rotate, revoke, delete; max 10 active), usage charts (7/14/30/90 days, requests or tokens, failed-request markers), per-key breakdown, a recent-requests log and CSV export.
+- **Account settings** (`/dashboard/settings`) — change your display name, change your password (signs out every other session) or permanently delete the account and its data after password confirmation.
+- **Playground** — session-authenticated generation with starter prompts, `max_new_tokens` / `temperature` / `top_k` sliders, API-key attribution, session history, copy buttons, keyboard shortcut (`Ctrl/Cmd + Enter`) and one-click publishing to the Showcase.
 - **Public HTTP API** — key-authenticated generation and tokenization, plus a public model catalog and health/status endpoints.
 
 ## Tech stack
@@ -22,7 +27,7 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 | Layer | Choice |
 | --- | --- |
 | Framework | Next.js 16.5 (App Router, route handlers, Turbopack) |
-| UI | React 19, Tailwind CSS v4, Geist Sans / Serif / Mono, lucide-react |
+| UI | React 19, Tailwind CSS v4, self-hosted Barlow (UI) / Barlow Condensed (display) / JetBrains Mono (code & telemetry) via Fontsource, lucide-react |
 | Persistence | libSQL (`@libsql/client`) — SQLite file locally, Turso in production |
 | Tokenizer | Pure TypeScript byte-level BPE port, verified against the Python tokenizer |
 | Language | TypeScript (strict) |
@@ -68,9 +73,23 @@ Base URL: `NEXT_PUBLIC_SITE_URL` (or the origin you deployed to). All `/v1` endp
 | `POST /v1/tokenize` | Bearer key | Tokenize text with the model's exact byte-level BPE tokenizer. Not rate-limited or logged. |
 | `GET /v1/models` | Public | Model catalog entry and capabilities. |
 | `GET /health` | Public | Platform liveness probe. |
-| `GET /api/status` | Public | Platform + live upstream health, latency and limits. |
+| `GET /api/status` | Public | Platform + live upstream health, latency, published limits and aggregate usage `stats` (counts only, 429s excluded). |
 
-Dashboard endpoints (`/api/auth/*`, `/api/keys/*`, `/api/usage`, `/api/playground`, `/api/demo`) use cookie sessions or the per-IP demo limiter; `/api/keys*`, `/api/usage` and `/api/playground` return `401 not_authenticated` when signed out.
+Dashboard, console and showcase endpoints:
+
+| Method & path | Auth | Description |
+| --- | --- | --- |
+| `POST /api/auth/signup`, `/login`, `/logout`; `GET /api/auth/me` | Cookie | Account sessions (`qs_session`, `httpOnly`). |
+| `GET/POST /api/keys`, `POST /api/keys/:id/revoke`, `POST /api/keys/:id/rotate`, `DELETE /api/keys/:id` | Cookie | Manage API keys. Rotate issues a new secret for the same key id and returns it once; the old secret stops working immediately. |
+| `GET /api/usage?days=7\|14\|30\|90` | Cookie | Totals, per-key breakdown and recent logs. |
+| `GET /api/usage/export?days=7\|14\|30\|90` | Cookie | Request-log CSV (max 5,000 rows, 429s and demo rows excluded, formula-injection protected). |
+| `PATCH /api/account` | Cookie | `{ "action": "profile", "name" }` or `{ "action": "password", "current_password", "new_password" }`. |
+| `DELETE /api/account` | Cookie | Permanently deletes the account and its keys, logs, sessions and showcase stories; body `{ "password" }`. |
+| `GET /api/showcase` | Public | Published showcase stories, newest first. |
+| `POST /api/showcase` | Cookie | Publish a successful playground run (`title`, `prompt`, `continuation`, `params`). |
+| `DELETE /api/showcase/:id` | Cookie | Remove your own showcase story. |
+
+`/api/auth/*` and `/api/demo` use cookie sessions or the per-IP demo limiter; the cookie-authenticated routes return `401 not_authenticated` when signed out. `/api/demo` never stores prompts.
 
 ### Generate a story
 
@@ -131,6 +150,8 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 | Account quota | 2,000 requests per rolling 24 hours, shared across keys, API and Playground |
 | Public landing demo | 6 requests per rolling 5 minutes per hashed IP |
 | Active API keys | 10 per account (revoked keys don't count) |
+| Showcase stories | 25 per account (title ≤ 70 chars, prompt ≤ 500, continuation ≤ 4,000; published on purpose) |
+| Account name | 1–60 characters |
 | Prompt | Required, non-whitespace, ≤ 500 characters (demo: ≤ 260) |
 | `max_new_tokens` | Integer 1–300, default 200 (demo: 1–80, default 64) |
 | `temperature` | 0.1–1.5, default 0.8 |
@@ -141,7 +162,10 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 - API keys have the form `qs_live_` + 32 base64url characters. Only a SHA-256 hash is stored; the dashboard shows `prefix••••last4` after the one-time reveal.
 - Every authenticated generation (API or Playground) is written to `request_logs`, including validation errors (`400`) and upstream failures (`502`–`504`).
 - `429` responses are logged for window accounting but **excluded from every rate-limit window and every usage view** (totals, charts, per-key breakdown, recent requests), so retrying after a limit never extends it.
+- Rotating a key keeps its id, name and history but replaces the stored hash; the old secret returns `401 invalid_api_key` immediately. Revoked keys cannot be rotated (`400 key_revoked`).
 - Deleting a revoked key keeps its historical requests in totals and recent logs, labelled **Deleted key**.
+- Showcase stories are opt-in copies of generated runs; they store the author name snapshot at publish time and are removed with the account or by their owner. The public demo never stores prompts.
+- Deleting an account removes its users row plus its sessions, API keys, request logs and showcase stories in one cascade; the email becomes available again.
 - Playground requests use the selected owned active key, or the newest active key when none is selected, or are attributed to the account (`No key`) when none exists.
 
 ## Project structure
@@ -149,18 +173,23 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 ```
 src/
   app/
-    (marketing)/          Landing, docs (8 pages), login, signup
+    (marketing)/          Landing, Mission Control (/status), Showcase, Changelog,
+                          docs (8 pages), login, signup
     (app)/playground/     Playground page
-    dashboard/            Overview, API keys, usage
-    api/                  Auth, keys, usage, playground, demo, status
+    dashboard/            Overview, API keys, usage, settings
+    api/                  Auth, account, keys (+rotate), usage (+CSV export),
+                          showcase, playground, demo, status
     v1/                   Public API: generations, tokenize, models
     health/               Liveness probe
-    globals.css           Design tokens + component classes
-  components/             UI: header/footer, code blocks, landing demo, auth,
-                          playground, dashboard shell/key manager/usage chart, docs
+    globals.css           SpaceX-inspired dark tokens + component classes
+  components/             UI: header/footer, command palette, logo, code blocks,
+                          landing demo, auth, playground (publish to showcase),
+                          dashboard shell/key manager/usage chart/settings,
+                          Mission Control board, showcase gallery, docs
   lib/
     auth.ts               scrypt passwords, sessions, cookie helpers
-    keys.ts               Key creation, hashing, listing, revoke/delete
+    keys.ts               Key creation, hashing, listing, rotate/revoke/delete
+    showcase.ts           Opt-in showcase publishing, listing and owner delete
     gateway.ts            Validation, upstream call/retry, health check
     usage.ts              Rate limits, logging, usage aggregation
     tokenizer.ts + tokenizer/{vocab,merges}.json
@@ -171,7 +200,7 @@ scripts/
   import-tokenizer.mjs    Re-import vocab/merges from the model repo
 ```
 
-The DB schema is created idempotently on first use: `users`, `sessions`, `api_keys`, `request_logs` (plus indexes) — no separate migration step.
+The DB schema is created idempotently on first use: `users`, `sessions`, `api_keys`, `request_logs`, `showcase` (plus indexes) — no separate migration step.
 
 ## Deploying to Vercel
 
@@ -187,7 +216,7 @@ The `/v1/generations`, `/api/playground` and `/api/demo` routes are `force-dynam
 
 - **Upstream dependency:** generations require the public inference server (`https://qriosera.duckdns.org` by default) to be online. If it is unreachable or busy, the gateway returns a documented `502`/`503`/`504` error rather than a fake result. `/api/status` reports live reachability.
 - **Model scope:** QrioSera-1 is a small story-continuation model. It writes simple children's stories and is not a general-purpose assistant.
-- **Beta friction:** there is no password reset, email verification, billing, or team/org support yet. Accounts and keys are single-user.
+- **Beta friction:** there is no password reset, email verification, email change, billing, or team/org support yet. Accounts and keys are single-user. Changing a password requires the current one and signs out every other session; deleting an account requires the current password and removes all of its data.
 - **Rate limiting** uses libSQL request logs and is enforced per key/account; the demo limiter uses a salted SHA-256 of the client IP (`x-forwarded-for` on Vercel) stored in the database.
 - **Local dev over HTTP:** the session cookie is marked `Secure` only when the request arrives over HTTPS, so localhost login works out of the box.
 

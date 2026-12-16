@@ -20,7 +20,7 @@ The playground, key manager and usage chart are the largest client components. E
 
 ## Charts
 
-The usage chart renders at most 30 bars plus tooltips; the overview mini chart renders 14. No charting library is shipped.
+The usage chart renders up to 90 bars plus tooltips; the overview mini chart renders 14. No charting library is shipped. The Mission Control page polls `/api/status` every 30 seconds, and each call makes one 5 s-bounded upstream health probe.
 
 ## Future work
 

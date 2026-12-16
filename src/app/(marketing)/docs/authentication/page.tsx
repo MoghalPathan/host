@@ -110,8 +110,10 @@ curl ${baseUrl}/v1/tokenize \\
         (marked revoked) with its historical usage until you delete it permanently.
       </p>
       <p>
-        To rotate a key with no downtime: create a second key, deploy it, confirm traffic has moved over, then revoke the
-        old one. Old request logs keep the name and prefix of the key they were made with.
+        To replace a leaked secret without changing the key&apos;s identity, choose <strong>Rotate</strong> next to it.
+        The dashboard shows the new secret once, the old one returns <code>401 invalid_api_key</code> immediately, and
+        the key keeps its id, name and usage history. Revoked keys cannot be rotated. You can also rotate with no
+        downtime by creating a second key, deploying it, confirming traffic has moved over, then revoking the old one.
       </p>
 
       <h2>Authentication errors</h2>

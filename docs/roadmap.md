@@ -5,18 +5,19 @@ The beta is deliberately small. These are the known gaps, roughly in priority or
 ## Account
 
 - Password reset and email verification.
-- Session listing and remote sign-out.
+- Session listing and remote sign-out (password changes already sign out other sessions).
+- Email change.
 - Optional 2FA.
 
 ## Keys and access
 
 - Per-key scopes, expiry dates and IP allowlists.
 - Organization/team accounts and role-based access.
-- Key rotation without deleting history.
+- Per-key expiry dates and usage alerts.
 
 ## Usage
 
-- CSV/JSON export of request logs.
+- JSON export and scheduled exports.
 - Billing or paid quotas.
 - Alerting when the daily quota is close.
 
@@ -31,5 +32,11 @@ The beta is deliberately small. These are the known gaps, roughly in priority or
 - Hosted Turso by default, with automated backups.
 - Structured server logs and metrics.
 - A public status history rather than a point-in-time probe.
+
+## Showcase
+
+- Reporting and moderation tools.
+- Editing a published story instead of removing and republishing.
+- Filters by model/settings.
 
 The current scope is intentionally a complete, honest developer platform for one small model — not a general-purpose AI gateway.

@@ -10,7 +10,9 @@ Generation responses include `x-request-id`, which equals the generation id. Err
 
 ## Status
 
-`GET /health` is a dependency-free liveness probe. `GET /api/status` additionally probes the upstream `/health` with a 5 s timeout and returns platform state, upstream state/latency and current limits. The header status pill polls it.
+`GET /health` is a dependency-free liveness probe. `GET /api/status` additionally probes the upstream `/health` with a 5 s timeout and returns platform state, upstream state/latency, published limits and aggregate `stats` (counts only, 429s excluded). The header status pill polls it.
+
+`/status` (Mission Control) renders those live checks, the telemetry cards and the limits, refreshing every 30 seconds; a failed request shows an unreachable state rather than a stale green badge.
 
 ## What is not logged
 
