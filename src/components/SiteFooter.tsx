@@ -19,6 +19,7 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
     heading: "Platform",
     links: [
       { label: "Playground", href: "/playground" },
+      { label: "Model & training", href: "/model" },
       { label: "Showcase", href: "/showcase" },
       { label: "Mission Control", href: "/status" },
       { label: "Changelog", href: "/changelog" },
@@ -31,6 +32,7 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
       { label: "Documentation", href: "/docs" },
       { label: "Quickstart", href: "/docs#quickstart" },
       { label: "API reference", href: "/docs/generations" },
+      { label: "OpenAPI spec", href: "/v1/openapi.json", external: true },
       { label: "Examples", href: "/docs/examples" },
       { label: "Rate limits", href: "/docs/rate-limits" },
     ],
@@ -39,7 +41,8 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
     heading: "Model",
     links: [
       { label: "QrioSera-1 model card", href: "/docs/models" },
-      { label: "Source on GitHub", href: MODEL.repoUrl, external: true },
+      { label: "Training repository", href: MODEL.repoUrl, external: true },
+      { label: "Platform source", href: SITE.platformRepoUrl, external: true },
       { label: "Weights on Hugging Face", href: MODEL.weightsUrl, external: true },
       { label: "TinyStories dataset", href: MODEL.datasetUrl, external: true },
     ],

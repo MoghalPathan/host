@@ -15,9 +15,9 @@ import type { AuthUser } from "@/lib/dto";
 const NAV = [
   { href: "/playground", label: "Playground" },
   { href: "/docs", label: "Docs" },
+  { href: "/model", label: "Model" },
   { href: "/showcase", label: "Showcase" },
   { href: "/status", label: "Status" },
-  { href: "/changelog", label: "Changelog" },
 ];
 
 function isActive(pathname: string, href: string): boolean {

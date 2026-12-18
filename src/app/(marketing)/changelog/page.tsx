@@ -2,7 +2,9 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Tag } from "lucide-react";
+import { ArrowRight, ArrowUpRight, GitBranch, Tag } from "lucide-react";
+import { getRecentCommits, PLATFORM_REPO, repoUrl, TRAINING_REPO, type RepoCommit, type RepoRef } from "@/lib/github";
+import { formatRelativeTime } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Changelog",
@@ -82,7 +84,62 @@ const RELEASES: Release[] = [
   },
 ];
 
-export default function ChangelogPage() {
+function RepoActivity({ title, repo, commits }: { title: string; repo: RepoRef; commits: RepoCommit[] }) {
+  return (
+    <div className="rounded-[2px] border border-white/10 bg-panel">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="min-w-0">
+          <p className="font-mono text-[9.5px] tracking-[0.22em] text-muted-2 uppercase">{title}</p>
+          <p className="mt-1 truncate font-mono text-[12.5px] text-ink">
+            {repo.owner}/{repo.name}
+          </p>
+        </div>
+        <a
+          href={repoUrl(repo)}
+          target="_blank"
+          rel="noreferrer noopener"
+          aria-label={`Open ${repo.name} on GitHub`}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-line-2 text-muted transition hover:border-white/30 hover:text-ink"
+        >
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </div>
+      {commits.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {commits.map((commit) => (
+            <li key={commit.sha}>
+              <a
+                href={commit.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="flex items-start gap-3 px-5 py-3 transition hover:bg-white/[0.02]"
+              >
+                <GitBranch className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-2" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] text-ink-soft">{commit.title}</span>
+                  <span className="mt-0.5 block font-mono text-[10px] text-muted-2">
+                    {commit.shortSha} · {formatRelativeTime(new Date(commit.date).getTime())}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 py-6 text-[13px] leading-relaxed text-muted">
+          GitHub is unavailable right now, so this panel stays empty instead of showing stale commits.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default async function ChangelogPage() {
+  const [trainingCommits, platformCommits] = await Promise.all([
+    getRecentCommits(TRAINING_REPO, 5),
+    getRecentCommits(PLATFORM_REPO, 5),
+  ]);
+
   return (
     <div className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[380px] bg-[radial-gradient(ellipse_60%_70%_at_25%_0%,rgba(90,130,220,0.12),transparent_70%)]" aria-hidden="true" />
@@ -144,6 +201,24 @@ export default function ChangelogPage() {
             </article>
           ))}
         </div>
+
+        <section className="mx-auto mt-16 max-w-4xl">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
+            <div>
+              <p className="eyebrow">Repository activity</p>
+              <h2 className="mt-3 font-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-[0.94] text-ink uppercase">
+                Read the commits
+              </h2>
+            </div>
+            <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">
+              Fetched from GitHub and cached for 30 minutes. Training happens in QrioSera; this platform lives in host.
+            </p>
+          </div>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <RepoActivity title="QrioSera · training" repo={TRAINING_REPO} commits={trainingCommits} />
+            <RepoActivity title="host · platform" repo={PLATFORM_REPO} commits={platformCommits} />
+          </div>
+        </section>
 
         <div className="mx-auto mt-14 flex max-w-4xl flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8">
           <p className="text-[13.5px] leading-relaxed text-muted">

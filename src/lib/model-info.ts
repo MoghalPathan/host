@@ -40,11 +40,13 @@ export const SITE = {
   title: "QrioSera Platform — The developer API for QrioSera-1",
   description:
     "Call QrioSera-1, a 29.4M-parameter story model trained from scratch, from your own apps. API keys, a live playground, real usage logs and honest limits — free during beta.",
-  fallbackOrigin: "https://qriosera.vercel.app",
+  fallbackOrigin: "https://qriosera.duckdns.org",
   author: "Naved Korabu",
   email: "navedmoghalpathan@proton.me",
   portfolioUrl: "https://navedkorabu.vercel.app",
   githubUrl: "https://github.com/MoghalPathan",
+  /** Platform source (this app). The training repo is MODEL.repoUrl. */
+  platformRepoUrl: "https://github.com/MoghalPathan/host",
 } as const;
 
 export const LIMITS = {
