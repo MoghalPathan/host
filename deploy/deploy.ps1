@@ -51,7 +51,9 @@ try {
   Write-Host "==> Loading and restarting"
   ssh -i $SshKey $Target @'
 set -e
-sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform /opt/qriosera-platform/data
+sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform
+# The container runs as uid 1001 (nextjs); SQLite needs to own its directory.
+sudo install -d -o 1001 -g 1001 -m 750 /opt/qriosera-platform/data
 sudo mv /tmp/qriosera-platform-compose.yml /opt/qriosera-platform/docker-compose.yml
 if [ ! -f /opt/qriosera-platform/.env ]; then
   sudo mv /tmp/qriosera-platform.env.example /opt/qriosera-platform/.env

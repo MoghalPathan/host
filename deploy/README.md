@@ -20,7 +20,7 @@ The public hostname serves two things:
 | --- | --- |
 | `/opt/qriosera-platform/docker-compose.yml` | Platform container definition |
 | `/opt/qriosera-platform/.env` | Server environment (mode `600`) |
-| `/opt/qriosera-platform/data/qriosera.db` | SQLite database (accounts, keys, logs) |
+| `/opt/qriosera-platform/data/qriosera.db` | SQLite database (accounts, keys, logs), directory owned by uid `1001` (the container's `nextjs` user) |
 | `/etc/caddy/Caddyfile` | One site block routing the two backends |
 
 The host runs Ubuntu 26.04 with Docker and Caddy already installed. No Node.js is required on
