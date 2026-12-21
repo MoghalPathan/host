@@ -39,18 +39,26 @@ try {
   Write-Host "==> Saving and compressing the image"
   if (Test-Path $gz) { Remove-Item $gz -Force }
   docker save $image -o $tar
-  tar -czf $gz -C (Split-Path $tar) (Split-Path $tar -Leaf)
+  if ($LASTEXITCODE -ne 0) { throw "docker save failed" }
+  # GZip the archive directly. Do not use `tar -czf`: on Windows that wraps the
+  # archive inside another tar, which `docker load` rejects.
+  $in = [System.IO.File]::OpenRead($tar)
+  $out = [System.IO.File]::Create($gz)
+  $gzip = [System.IO.Compression.GZipStream]::new($out, [System.IO.Compression.CompressionLevel]::Optimal)
+  try { $in.CopyTo($gzip) } finally { $gzip.Dispose(); $out.Dispose(); $in.Dispose() }
+  Remove-Item $tar -Force
   Write-Host ("    {0:N1} MB" -f ((Get-Item $gz).Length / 1MB))
 
   Write-Host "==> Uploading to $Target"
-  scp -i $SshKey $gz "${Target}:/tmp/qriosera-platform.tar.gz"
-  scp -i $SshKey "deploy/docker-compose.yml" "${Target}:/tmp/qriosera-platform-compose.yml"
-  scp -i $SshKey "deploy/.env.example" "${Target}:/tmp/qriosera-platform.env.example"
+  # -4: the host only has an IPv4 address, but DuckDNS also publishes an IPv6 NAT64 record.
+  scp -4 -i $SshKey $gz "${Target}:/tmp/qriosera-platform.tar.gz"
+  scp -4 -i $SshKey "deploy/docker-compose.yml" "${Target}:/tmp/qriosera-platform-compose.yml"
+  scp -4 -i $SshKey "deploy/.env.example" "${Target}:/tmp/qriosera-platform.env.example"
   if ($LASTEXITCODE -ne 0) { throw "scp failed" }
 
   Write-Host "==> Loading and restarting"
-  ssh -i $SshKey $Target @'
-set -e
+  ssh -4 -i $SshKey $Target @'
+set -euo pipefail
 sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform
 # The container runs as uid 1001 (nextjs); SQLite needs to own its directory.
 sudo install -d -o 1001 -g 1001 -m 750 /opt/qriosera-platform/data
