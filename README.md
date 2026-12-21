@@ -173,13 +173,13 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 ```
 src/
   app/
-    (marketing)/          Landing, Mission Control (/status), Showcase, Changelog,
-                          docs (8 pages), login, signup
+    (marketing)/          Landing, Model & training repository (/model), Mission Control
+                          (/status), Showcase, Changelog, docs (8 pages), login, signup
     (app)/playground/     Playground page
     dashboard/            Overview, API keys, usage, settings
     api/                  Auth, account, keys (+rotate), usage (+CSV export),
-                          showcase, playground, demo, status
-    v1/                   Public API: generations, tokenize, models
+                          showcase, playground, demo, status, repo, health
+    v1/                   Public API: generations, tokenize, models, openapi.json
     health/               Liveness probe
     globals.css           SpaceX-inspired dark tokens + component classes
   components/             UI: header/footer, command palette, logo, code blocks,
@@ -192,9 +192,17 @@ src/
     showcase.ts           Opt-in showcase publishing, listing and owner delete
     gateway.ts            Validation, upstream call/retry, health check
     usage.ts              Rate limits, logging, usage aggregation
+    github.ts             Live QrioSera repository data (cached, degrades gracefully)
     tokenizer.ts + tokenizer/{vocab,merges}.json
     db.ts                 libSQL client + idempotent schema
     model-info.ts         Single source of truth for model card + limits
+deploy/
+  docker-compose.yml      Platform container for the model host (host network, /data volume)
+  Caddyfile               One hostname: /generate + /health -> model, everything else -> platform
+  .env.example            Server-side environment template
+  deploy.ps1              Build, ship and restart from Windows
+  README.md               Runbook
+Dockerfile                Multi-stage standalone production image
 scripts/
   check-tokenizer.ts      Compare TS tokenizer against Python reference vectors
   import-tokenizer.mjs    Re-import vocab/merges from the model repo
@@ -202,19 +210,36 @@ scripts/
 
 The DB schema is created idempotently on first use: `users`, `sessions`, `api_keys`, `request_logs`, `showcase` (plus indexes) — no separate migration step.
 
-## Deploying to Vercel
+## Running at qriosera.duckdns.org
+
+Production is a single host: the QrioSera-1 FastAPI container on `127.0.0.1:7860`, Caddy on `:80`/`:443`, and the platform container on `127.0.0.1:3000`. Caddy routes `/generate` and `/health` to the model (keeping the existing public API) and everything else to the platform, so one hostname serves both.
+
+```bash
+# on the host
+sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform
+cd /opt/qriosera-platform
+# docker-compose.yml + .env (see deploy/), then:
+sudo docker compose up -d
+```
+
+From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, loads it and restarts the container. The full runbook, including the Caddyfile and rollback steps, is in [`deploy/README.md`](deploy/README.md).
+
+The platform talks to the model over loopback (`QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860`) and keeps its SQLite database on the `/data` volume. `/health` is intentionally the model's health endpoint; the platform's own probe is `/api/health`.
+
+### Vercel alternative
 
 1. Push this directory to a Git repository and import it in Vercel (framework preset: Next.js; no build settings to change).
-2. Create a Turso database and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project. Without these, data lands in `/tmp` and disappears between cold starts.
+2. Create a Turso database and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without these, data lands in `/tmp` and disappears between cold starts.
 3. Set `NEXT_PUBLIC_SITE_URL` to your production origin and `DEMO_RATE_SALT` to a long random string.
-4. Optionally override `QRIOSERA_UPSTREAM_URL` if you host the inference server elsewhere. The upstream server must be reachable over HTTPS and expose `POST /generate` and `GET /health`.
+4. Optionally override `QRIOSERA_UPSTREAM_URL` if the inference server lives elsewhere.
 5. Deploy. Generation routes declare `maxDuration = 110` (seconds), matching Vercel's function limit.
 
 The `/v1/generations`, `/api/playground` and `/api/demo` routes are `force-dynamic`; `@libsql/client` is externalized in `next.config.ts`.
 
 ## Notes and current limitations
 
-- **Upstream dependency:** generations require the public inference server (`https://qriosera.duckdns.org` by default) to be online. If it is unreachable or busy, the gateway returns a documented `502`/`503`/`504` error rather than a fake result. `/api/status` reports live reachability.
+- **Upstream dependency:** generations require the inference server (`https://qriosera.duckdns.org` by default, or the loopback container in production) to be online. If it is unreachable or busy, the gateway returns a documented `502`/`503`/`504` error rather than a fake result. `/api/status` reports live reachability.
+- **GitHub integration:** `/model`, `/api/repo` and the changelog activity panel read the public `MoghalPathan/QrioSera` repository through the GitHub API, cached for 30 minutes. Without `GITHUB_TOKEN` the unauthenticated budget is 60 requests/hour; if the API is unavailable the pages fall back to static model facts instead of stale commit data.
 - **Model scope:** QrioSera-1 is a small story-continuation model. It writes simple children's stories and is not a general-purpose assistant.
 - **Beta friction:** there is no password reset, email verification, email change, billing, or team/org support yet. Accounts and keys are single-user. Changing a password requires the current one and signs out every other session; deleting an account requires the current password and removes all of its data.
 - **Rate limiting** uses libSQL request logs and is enforced per key/account; the demo limiter uses a salted SHA-256 of the client IP (`x-forwarded-for` on Vercel) stored in the database.
