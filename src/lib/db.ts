@@ -91,12 +91,18 @@ function openClient(): Client {
 type GlobalWithDb = typeof globalThis & { __qrioseraDb?: Promise<Client> };
 const g = globalThis as GlobalWithDb;
 
+/** Creates the tables and indexes if they do not exist. Exported so tests can build a throwaway DB. */
+export async function applySchema(client: Client): Promise<Client> {
+  for (const statement of SCHEMA) await client.execute(statement);
+  return client;
+}
+
 /** Returns the shared database client, running idempotent migrations on first use. */
 export function getDb(): Promise<Client> {
   if (!g.__qrioseraDb) {
     g.__qrioseraDb = (async () => {
       const client = openClient();
-      for (const statement of SCHEMA) await client.execute(statement);
+      await applySchema(client);
       return client;
     })().catch((err) => {
       g.__qrioseraDb = undefined;

@@ -3,7 +3,8 @@
 // When the API is unavailable (offline build, rate limit) callers get `live: false` and render
 // the static model facts instead of inventing repository data.
 
-const API = "https://api.github.com";
+// GITHUB_API_URL exists so tests and local degraded-path checks can point at a mock or dead endpoint.
+const API = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
 const CACHE_SECONDS = 1800;
 
 export const TRAINING_REPO = { owner: "MoghalPathan", name: "QrioSera" } as const;
