@@ -69,6 +69,12 @@ if [ ! -f /opt/qriosera-platform/.env ]; then
   sudo chmod 600 /opt/qriosera-platform/.env
   echo "created /opt/qriosera-platform/.env - review it"
 fi
+# Keep the image that is currently serving traffic so rollback can start it again.
+# docker load below replaces the :latest tag with the new image.
+if sudo docker image inspect qriosera-platform:latest >/dev/null 2>&1; then
+  sudo docker tag qriosera-platform:latest qriosera-platform:previous
+  echo "tagged current image as qriosera-platform:previous"
+fi
 gunzip -c /tmp/qriosera-platform.tar.gz | sudo docker load
 rm -f /tmp/qriosera-platform.tar.gz
 cd /opt/qriosera-platform

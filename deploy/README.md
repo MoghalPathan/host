@@ -35,8 +35,9 @@ the host — the platform runs from its image.
    ```
 
    This runs `docker build --platform linux/amd64`, saves the image, uploads it, loads it,
-   installs the compose file, creates `.env` with a random `DEMO_RATE_SALT` if missing and
-   starts the container.
+   installs the compose file, creates `.env` with a random `DEMO_RATE_SALT` if missing,
+   tags the image that was previously live as `qriosera-platform:previous` and starts the
+   container.
 
 2. Install the Caddy site block (only needed once):
 
@@ -71,9 +72,11 @@ Data survives updates because it lives in the bind mount, not the container.
 
 ## Rollback
 
+Each deploy first tags the image that is currently serving as `qriosera-platform:previous`, then
+loads the new image as `qriosera-platform:latest`. To roll back to it:
+
 ```bash
 cd /opt/qriosera-platform
-sudo docker images | grep qriosera-platform      # previous tags, if you tagged them
 sudo docker compose down
 sudo docker run -d --name qriosera-platform --restart unless-stopped --network host \
   -e HOSTNAME=127.0.0.1 -e PORT=3000 -e QRIOSERA_DATA_DIR=/data \
