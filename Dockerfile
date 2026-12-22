@@ -12,7 +12,9 @@ RUN npm ci --no-audit --no-fund
 
 FROM node:22-bookworm-slim AS builder
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+# Emit .next/standalone for the runner stage; regular builds keep the standard server.
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_OUTPUT=standalone
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Baked into metadata and the docs snippets; override for a different origin.
