@@ -97,6 +97,7 @@ export async function POST(req: Request) {
       status: 200,
       headers: {
         ...CORS_HEADERS,
+        "x-request-id": genId,
         ...rateLimitHeaders(rate.limit, Math.max(0, rate.remaining - 1), rate.resetSeconds),
       },
     });
