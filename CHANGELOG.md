@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.2 — 2026-12-23
+
+Clear signal: accessibility fixes across the site, a branded 404 page, a step-by-step training guide, Caddy security headers, version-tagged deploys and README badges now that the platform repository is public.
+
+### Added
+
+- **Training guide** at `/docs/training` ("Train it yourself"): a step-by-step tutorial from the public `MoghalPathan/QrioSera` repository covering the virtual environment and requirements, `python -m qriosera.data`, `scripts/train.py --out checkpoints --max_iters 5000`, CLI generation, `uvicorn serve.app:app`, the raw `/health` and `/generate` endpoints, using the Hugging Face checkpoint and pointing the platform at a local server with `QRIOSERA_UPSTREAM_URL`. Linked from the docs sidebar, command palette, docs index, model card, `/model`, sitemap and README.
+- **Branded 404 page** (`src/app/not-found.tsx`): header, `<main>` landmark, footer and links back to home, docs and Mission Control for unknown routes.
+- **Security headers** in `deploy/Caddyfile`: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone, geolocation, payment and USB off), `Cross-Origin-Opener-Policy: same-origin` and the `Server` header removed, applied on every route of both backends.
+- **Version-tagged deploys**: `deploy/remote.sh` accepts an optional `DEPLOY_TAG`, and both `deploy.ps1` and the Deploy workflow now tag each new image as `qriosera-platform:v<package.json version>` in addition to `:latest` and the rollback tag `:previous`. `deploy/README.md` documents listing, rolling back to and pruning version tags.
+- **README badges** for CI, Uptime, Deploy, license and the live site, plus links to the public platform and training repositories.
+
+### Changed
+
+- **Accessibility**: `--color-muted-2` was lightened from `#5c616c` to `#7a808c` and low-opacity white text on dark surfaces was raised so small labels meet WCAG AA contrast; scrollable code blocks and the request-log table are keyboard-focusable with accessible labels; footer column headings are now `h2` after the page `h1`; the docs training guide joins the sitemap.
+- README and `docs/features.md` counts updated for nine documentation pages and 24 command-palette destinations.
+
+### Verified
+
+- `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+- `axe-core` audit of the public pages reports no remaining violations.
+
 ## 0.3.1 — 2026-12-23
 
 Flight operations: daily verified backups, a local and public health watchdog, SSH/firewall hardening and swap on the model host, a manual GitHub Actions deploy workflow, six official Showcase examples and repository housekeeping.

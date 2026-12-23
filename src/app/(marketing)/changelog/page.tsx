@@ -23,6 +23,40 @@ interface Release {
 
 const RELEASES: Release[] = [
   {
+    version: "0.3.2",
+    date: "2026-12-23",
+    name: "Clear signal",
+    summary:
+      "Accessibility fixes across every public page, a branded 404, a step-by-step training guide, security headers at the edge, version-tagged deploys and public-repository README badges.",
+    tags: ["Accessibility", "Docs", "Security", "Deploy"],
+    groups: [
+      {
+        heading: "New",
+        items: [
+          "Training guide at /docs/training: install the public MoghalPathan/QrioSera repository, prepare TinyStories, train the 29.4M model, generate from the CLI, serve the FastAPI API, use the Hugging Face weights or point QrioSera Platform at a local server with QRIOSERA_UPSTREAM_URL. Linked from the docs sidebar, command palette, docs index, model card and /model.",
+          "Branded 404 page (src/app/not-found.tsx) with header, main landmark, footer and links home, to the docs and to Mission Control.",
+          "Version-tagged deploys: deploy.ps1 and the manual Deploy workflow pass the package.json version to deploy/remote.sh, which tags each new image as qriosera-platform:v<version> next to :latest and :previous. The runbook covers listing, rolling back to and pruning version tags.",
+          "README badges for CI, Uptime, Deploy, Apache-2.0 and the live site, plus links to the public platform and training repositories.",
+        ],
+      },
+      {
+        heading: "Accessibility and security",
+        items: [
+          "Contrast: muted-2 lightened from #5c616c to #7a808c and low-opacity white labels raised on the landing page, showcase, model, status, docs, auth and footer so small text meets WCAG AA.",
+          "Keyboard access: scrollable code blocks, the Mission Control JSON panel and the dashboard request log are focusable with accessible labels.",
+          "Structure: footer column headings changed from h3 to h2, and the new not-found page supplies the missing main landmark and regions.",
+          "Caddy now sets HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy and Cross-Origin-Opener-Policy on every route and removes the Server header.",
+        ],
+      },
+      {
+        heading: "Docs",
+        items: [
+          "README and docs/features.md updated for nine documentation pages and 24 command-palette destinations; sitemap and docs next links include the training guide.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.1",
     date: "2026-12-23",
     name: "Flight operations",

@@ -1,8 +1,16 @@
 # QrioSera Platform
 
+[![CI](https://github.com/MoghalPathan/host/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MoghalPathan/host/actions/workflows/ci.yml)
+[![Uptime](https://github.com/MoghalPathan/host/actions/workflows/uptime.yml/badge.svg?branch=main)](https://github.com/MoghalPathan/host/actions/workflows/uptime.yml)
+[![Deploy](https://github.com/MoghalPathan/host/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/MoghalPathan/host/actions/workflows/deploy.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Live](https://img.shields.io/badge/live-qriosera.duckdns.org-brightgreen.svg)](https://qriosera.duckdns.org)
+
 The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story model trained from scratch on 500,000 TinyStories. It gives the model an OpenAI-Platform-style front door: accounts, API keys, a live playground, real usage logs, reference docs, and a public HTTP API anyone can call with a key — wrapped in a dark, SpaceX-inspired flight-deck interface with a Mission Control status board, an opt-in Showcase gallery and a ⌘K command palette.
 
-- **Model repo:** [MoghalPathan/QrioSera](https://github.com/MoghalPathan/QrioSera) (Apache-2.0)
+- **Live site:** [qriosera.duckdns.org](https://qriosera.duckdns.org)
+- **Model repo:** [MoghalPathan/QrioSera](https://github.com/MoghalPathan/QrioSera) (Apache-2.0) — train it yourself with the [training guide](https://qriosera.duckdns.org/docs/training)
+- **Platform repo:** [MoghalPathan/host](https://github.com/MoghalPathan/host) (Apache-2.0) — this repository, public with issues and CI
 - **Weights:** [MoghalPathan/QrioSera-1](https://huggingface.co/MoghalPathan/QrioSera-1)
 - **Portfolio:** [navedkorabu.vercel.app](https://navedkorabu.vercel.app/)
 
@@ -16,7 +24,7 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 - **Changelog** (`/changelog`) — plain-language release notes for what actually shipped.
 - **Command palette** — ⌘K / Ctrl+K (or the header and docs search buttons) to jump across docs, platform pages, console screens and account pages; arrow keys + Enter.
 - **Model & repository** (`/model`) — what QrioSera-1 is, and a live snapshot of the `MoghalPathan/QrioSera` training repository (overview, recent commits, root tree) from `/api/repo`, with a static fallback when GitHub is unreachable.
-- **Docs** — eight pages covering authentication, generations, tokenize, models, rate limits, errors, and Python/Node/browser/curl examples, plus an OpenAPI 3.1 spec at `/v1/openapi.json`. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
+- **Docs** — nine pages covering authentication, generations, tokenize, models, rate limits, errors, Python/Node/browser/curl examples and a step-by-step training guide (`/docs/training`), plus an OpenAPI 3.1 spec at `/v1/openapi.json`. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
 - **Auth** — email/password sign-up and sign-in with scrypt hashing, opaque server-side sessions (SHA-256 at rest) and a 30-day `httpOnly` cookie.
 - **Dashboard** — overview, API keys (create with one-time reveal, rotate, revoke, delete; max 10 active), usage charts (7/14/30/90 days, requests or tokens, failed-request markers), per-key breakdown, a recent-requests log and CSV export.
 - **Account settings** (`/dashboard/settings`) — change your display name, change your password (signs out every other session) or permanently delete the account and its data after password confirmation.
@@ -186,7 +194,7 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 src/
   app/
     (marketing)/          Landing, Model & training repository (/model), Mission Control
-                          (/status), Showcase, Changelog, docs (8 pages), login, signup
+                          (/status), Showcase, Changelog, docs (9 pages), login, signup
     (app)/playground/     Playground page
     dashboard/            Overview, API keys, usage, settings
     api/                  Auth, account, keys (+rotate), usage (+CSV export),
@@ -249,7 +257,7 @@ From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, lo
 
 The platform talks to the model over loopback (`QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860`) and keeps its SQLite database on the `/data` volume. `/health` is intentionally the model's health endpoint; the platform's own probe is `/api/health`.
 
-`deploy.ps1` tags the previously live image as `qriosera-platform:previous` before loading a new one, so rollback starts that image with its data volume intact.
+`deploy.ps1` tags the previously live image as `qriosera-platform:previous` and the new image as `qriosera-platform:v<package.json version>` before starting the container, so rollback starts a known image with its data volume intact.
 
 Host operations live in [`deploy/host/`](deploy/host/) and are documented in [`deploy/README.md`](deploy/README.md): `provision.sh` adds 1 GB of swap, fail2ban, UFW (only 22/80/443), an SSH hardening drop-in, a two-minute health watchdog and a daily verified SQLite backup with 14-day retention. The watchdog can post transition alerts to a webhook or dead-man's-switch URL from `/opt/qriosera-platform/monitor.env`; `npm run smoke` and the hourly `Uptime` workflow provide an independent external check. The host's existing DuckDNS cron updater keeps the A record pointed at the instance.
 
