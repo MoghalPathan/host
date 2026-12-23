@@ -29,7 +29,7 @@ const ENTRIES: Entry[] = [
   { title: "Pricing", hint: "Free during beta, open weights", href: "/#pricing", group: "Platform", keywords: "price free beta cost self-host apache" },
   { title: "FAQ", hint: "Common questions answered plainly", href: "/#faq", group: "Platform", keywords: "questions help faq chatgpt streaming stored" },
   { title: "Mission Control", hint: "Platform status, latency and service stats", href: "/status", group: "Platform", keywords: "status uptime health operational mission control latency" },
-  { title: "Showcase", hint: "Stories published by the community", href: "/showcase", group: "Platform", keywords: "showcase gallery stories community published examples" },
+  { title: "Showcase", hint: "Official examples and community stories", href: "/showcase", group: "Platform", keywords: "showcase gallery stories community published examples official" },
   { title: "Model & training", hint: "Architecture, pipeline and the live GitHub repository", href: "/model", group: "Platform", keywords: "model training repository github qriosera-1 architecture tokenizer commits weights" },
   { title: "Changelog", hint: "What shipped, release by release", href: "/changelog", group: "Platform", keywords: "changelog updates releases news version" },
   { title: "Playground", hint: "Generate stories with full parameter controls", href: "/playground", group: "Console", keywords: "playground generate story parameters temperature top_k publish" },

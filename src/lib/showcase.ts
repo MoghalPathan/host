@@ -9,6 +9,9 @@ import { LIMITS, MODEL } from "./model-info";
 import { countTokens } from "./tokenizer";
 
 export const SHOWCASE_MAX_PER_USER = 25;
+/** Reserved user id and author for the project's official starter stories. */
+export const SHOWCASE_OFFICIAL_USER_ID = "official";
+export const SHOWCASE_OFFICIAL_AUTHOR = "QrioSera";
 const MAX_TITLE_CHARS = 70;
 const MAX_CONTINUATION_CHARS = 4000;
 const MAX_LIMIT = 100;
@@ -68,6 +71,7 @@ function toItem(row: ShowcaseRow, viewerId: string | null): ShowcaseItem {
     author_name: row.author_name,
     created_at: Number(row.created_at),
     mine: Boolean(viewerId && viewerId === row.user_id),
+    official: row.user_id === SHOWCASE_OFFICIAL_USER_ID,
   };
 }
 
@@ -178,6 +182,7 @@ export async function createShowcaseItem(db: Client, user: AuthUser, body: unkno
     author_name: authorName,
     created_at: now,
     mine: true,
+    official: false,
   };
 }
 

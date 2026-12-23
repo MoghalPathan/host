@@ -679,15 +679,16 @@ console.log(generation.text, generation.usage);`;
                         <span className="text-ink-soft">{item.continuation}</span>
                       </p>
                       <p className="mt-1.5 font-mono text-[10px] tracking-[0.12em] text-white/35 uppercase">
-                        {item.author_name} · {formatDate(item.created_at)}
+                        {item.author_name}
+                        {item.official ? " · Official example" : ""} · {formatDate(item.created_at)}
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-3 flex-1 text-[13.5px] leading-[1.7] text-muted">
-                  Stories published on purpose from the playground. Nothing is shared unless you press publish — and
-                  you can remove your own stories anytime.
+                  Official examples and community stories published on purpose from the playground. Nothing is shared
+                  unless you press publish — and you can remove your own stories anytime.
                 </p>
               )}
               <span className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/80 uppercase group-hover:text-white">

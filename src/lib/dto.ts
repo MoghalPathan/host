@@ -165,6 +165,8 @@ export interface ShowcaseItem {
   created_at: number;
   /** True when the signed-in viewer published this item. */
   mine: boolean;
+  /** True for project-maintained starter examples (`user_id = "official"`). */
+  official: boolean;
 }
 
 export interface TokenizeResponse {
