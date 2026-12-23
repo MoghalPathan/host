@@ -129,22 +129,31 @@ function parseArgs(argv: string[]): CliOptions {
 }
 
 async function generateContinuation(upstream: string, params: GenerationParams): Promise<string> {
-  let res: Response;
-  try {
-    res = await fetch(`${upstream}/generate`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify(params),
-      signal: AbortSignal.timeout(LIMITS.requestTimeoutMs),
-    });
-  } catch (err) {
-    const name = (err as { name?: string } | null)?.name;
-    throw new Error(
-      name === "TimeoutError" || name === "AbortError"
-        ? `model at ${upstream} did not respond within ${Math.round(LIMITS.requestTimeoutMs / 1000)}s`
-        : `could not reach model at ${upstream}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+  let res: Response | null = null;
+  for (let attempt = 1; attempt <= 3 && res === null; attempt++) {
+    try {
+      res = await fetch(`${upstream}/generate`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify(params),
+        signal: AbortSignal.timeout(LIMITS.requestTimeoutMs),
+      });
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name;
+      const timedOut = name === "TimeoutError" || name === "AbortError";
+      if (!timedOut && attempt < 3) {
+        process.stderr.write(`network error, retrying (${attempt}/2) ... `);
+        await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+        continue;
+      }
+      throw new Error(
+        timedOut
+          ? `model at ${upstream} did not respond within ${Math.round(LIMITS.requestTimeoutMs / 1000)}s`
+          : `could not reach model at ${upstream}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
+  if (!res) throw new Error(`could not reach model at ${upstream}`);
   if (!res.ok) {
     const detail = (await res.text().catch(() => "")).slice(0, 300);
     throw new Error(`model at ${upstream} returned HTTP ${res.status}${detail ? `: ${detail}` : ""}`);
