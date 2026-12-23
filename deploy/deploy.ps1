@@ -54,35 +54,12 @@ try {
   scp -4 -i $SshKey $gz "${Target}:/tmp/qriosera-platform.tar.gz"
   scp -4 -i $SshKey "deploy/docker-compose.yml" "${Target}:/tmp/qriosera-platform-compose.yml"
   scp -4 -i $SshKey "deploy/.env.example" "${Target}:/tmp/qriosera-platform.env.example"
+  scp -4 -i $SshKey "deploy/remote.sh" "${Target}:/tmp/qriosera-platform-remote.sh"
   if ($LASTEXITCODE -ne 0) { throw "scp failed" }
 
   Write-Host "==> Loading and restarting"
-  ssh -4 -i $SshKey $Target @'
-set -euo pipefail
-sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform
-# The container runs as uid 1001 (nextjs); SQLite needs to own its directory.
-sudo install -d -o 1001 -g 1001 -m 750 /opt/qriosera-platform/data
-sudo mv /tmp/qriosera-platform-compose.yml /opt/qriosera-platform/docker-compose.yml
-if [ ! -f /opt/qriosera-platform/.env ]; then
-  sudo mv /tmp/qriosera-platform.env.example /opt/qriosera-platform/.env
-  sed -i "s/replace-with-32-random-bytes-hex/$(openssl rand -hex 32)/" /opt/qriosera-platform/.env
-  sudo chmod 600 /opt/qriosera-platform/.env
-  echo "created /opt/qriosera-platform/.env - review it"
-fi
-# Keep the image that is currently serving traffic so rollback can start it again.
-# docker load below replaces the :latest tag with the new image.
-if sudo docker image inspect qriosera-platform:latest >/dev/null 2>&1; then
-  sudo docker tag qriosera-platform:latest qriosera-platform:previous
-  echo "tagged current image as qriosera-platform:previous"
-fi
-gunzip -c /tmp/qriosera-platform.tar.gz | sudo docker load
-rm -f /tmp/qriosera-platform.tar.gz
-cd /opt/qriosera-platform
-sudo docker compose up -d
-sudo docker image prune -f >/dev/null
-echo "--- container"
-sudo docker ps --filter name=qriosera-platform --format "{{.Status}}"
-'@
+  # Shared with the GitHub Actions Deploy workflow so both paths behave identically.
+  ssh -4 -i $SshKey $Target "bash /tmp/qriosera-platform-remote.sh"
   if ($LASTEXITCODE -ne 0) { throw "remote deploy failed" }
 
   Write-Host "==> Done. Verify:"

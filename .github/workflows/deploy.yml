@@ -1,0 +1,115 @@
+name: Deploy
+
+# Manual production release from GitHub's runner. Uses the same host-side script as
+# deploy.ps1 and finishes by running the production smoke checks. Configure the repository
+# secrets listed in deploy/README.md before dispatching. The workflow only handles this
+# single deployment target.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref (branch, tag or SHA) to deploy
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: https://qriosera.duckdns.org
+    steps:
+      - name: Check out the requested ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Check deployment secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret $name (see deploy/README.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Build image for linux/amd64
+        run: docker build --platform linux/amd64 --build-arg "NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL" -t qriosera-platform:latest .
+
+      - name: Save image
+        run: docker save qriosera-platform:latest | gzip -1 > qriosera-platform.tar.gz
+
+      - name: Configure SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "${DEPLOY_KNOWN_HOSTS:-}" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the host key returned by ssh-keyscan for this run."
+            ssh-keyscan -4 -T 15 "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload image, compose file and host script
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes qriosera-platform.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform.tar.gz"
+          scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes deploy/docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform-compose.yml"
+          scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes deploy/.env.example "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform.env.example"
+          scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes deploy/remote.sh "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform-remote.sh"
+
+      - name: Load image and restart platform
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "bash /tmp/qriosera-platform-remote.sh"
+
+      - name: Remove local image archive
+        if: always()
+        run: rm -f qriosera-platform.tar.gz
+
+      - name: Verify production
+        timeout-minutes: 3
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if npm run smoke; then
+              exit 0
+            fi
+            echo "Smoke check failed (attempt $attempt/6); waiting 10s for the container..."
+            sleep 10
+          done
+          exit 1
