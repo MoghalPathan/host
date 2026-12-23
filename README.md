@@ -49,6 +49,7 @@ npm run build && npm run start   # production build (standard Next server)
 npm test                         # unit + route integration tests (node:test via tsx)
 npm run lint                     # eslint
 npx tsc --noEmit                 # type-check
+npm run smoke                    # probe the live production site end to end
 ```
 
 Docker sets `NEXT_OUTPUT=standalone` so the production image runs `.next/standalone/server.js`;
@@ -215,11 +216,18 @@ deploy/
   Caddyfile               One hostname: /generate + /health -> model, everything else -> platform
   .env.example            Server-side environment template
   deploy.ps1              Build, ship and restart from Windows
-  README.md               Runbook
+  remote.sh               Shared host-side load, compose restart and rollback tagging
+  host/
+    provision.sh          Idempotent host setup: swap, backups, watchdog, SSH, fail2ban, UFW
+    backup-db.sh          Daily online SQLite backup with integrity check and retention
+    health-watch.sh       Two-minute local + public health watchdog
+  systemd/                Units and timers for the daily backup and health watchdog
+  README.md               Runbook (host baseline, operations, rollback, DuckDNS)
 Dockerfile                Multi-stage standalone production image
 scripts/
   check-tokenizer.ts      Compare TS tokenizer against Python reference vectors
   import-tokenizer.mjs    Re-import vocab/merges from the model repo
+  smoke.mjs               Production smoke / uptime probe (npm run smoke)
 ```
 
 The DB schema is created idempotently on first use: `users`, `sessions`, `api_keys`, `request_logs`, `showcase` (plus indexes) — no separate migration step.
@@ -241,6 +249,14 @@ From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, lo
 The platform talks to the model over loopback (`QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860`) and keeps its SQLite database on the `/data` volume. `/health` is intentionally the model's health endpoint; the platform's own probe is `/api/health`.
 
 `deploy.ps1` tags the previously live image as `qriosera-platform:previous` before loading a new one, so rollback starts that image with its data volume intact.
+
+Host operations live in [`deploy/host/`](deploy/host/) and are documented in [`deploy/README.md`](deploy/README.md): `provision.sh` adds 1 GB of swap, fail2ban, UFW (only 22/80/443), an SSH hardening drop-in, a two-minute health watchdog and a daily verified SQLite backup with 14-day retention. The watchdog can post transition alerts to a webhook or dead-man's-switch URL from `/opt/qriosera-platform/monitor.env`; `npm run smoke` and the hourly `Uptime` workflow provide an independent external check. The host's existing DuckDNS cron updater keeps the A record pointed at the instance.
+
+```bash
+sudo systemctl start qriosera-backup.service     # run a backup now
+sudo systemctl list-timers 'qriosera-*'
+sudo journalctl -t qriosera-health -n 20 --no-pager
+```
 
 ### Other environments
 

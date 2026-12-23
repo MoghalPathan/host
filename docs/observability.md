@@ -14,6 +14,30 @@ Generation responses include `x-request-id`, which equals the generation id. Err
 
 `/status` (Mission Control) renders those live checks, the telemetry cards and the limits, refreshing every 30 seconds; a failed request shows an unreachable state rather than a stale green badge.
 
+## Host watchdog
+
+`deploy/host/health-watch.sh` runs every two minutes through `qriosera-health.timer` on the
+model host. It checks four endpoints: the platform on loopback (`http://127.0.0.1:3000/api/health`),
+the model server on loopback (`http://127.0.0.1:7860/health`), and both again over public HTTPS.
+Transitions (`up` ↔ `down:…`) are logged to the journal as `qriosera-health`; steady state writes
+nothing. `/opt/qriosera-platform/monitor.env` can optionally supply `ALERT_WEBHOOK_URL` (JSON
+POST on transitions) and `PING_URL` (dead-man's-switch ping, `/fail` appended on failure).
+
+## External uptime
+
+`scripts/smoke.mjs` (`npm run smoke`) probes production end to end: both liveness endpoints,
+`/api/status`, the OpenAPI version, `/model`, `/docs`, `sitemap.xml`, `robots.txt` and the PNG
+share card. The `Uptime` GitHub Actions workflow runs it hourly; failures show in the Actions
+tab and trigger GitHub's normal failed-workflow notification. The workflow is deliberately
+unauthenticated and read-only — it never touches the host or exposes a key.
+
+## Backups
+
+Daily SQLite backups are written by `qriosera-backup.timer` to `/opt/qriosera-platform/backups/`
+with `integrity_check` verification and 14-day retention. See
+[`deployment.md`](./deployment.md#2-database) and the restore steps in
+[`deploy/README.md`](../deploy/README.md#database-backups).
+
 ## What is not logged
 
 - Raw IP addresses (demo uses a salted hash).

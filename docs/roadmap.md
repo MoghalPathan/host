@@ -29,7 +29,7 @@ The beta is deliberately small. These are the known gaps, roughly in priority or
 
 ## Operations
 
-- Hosted Turso by default, with automated backups.
+- Hosted Turso by default or off-host backup copies (the host already keeps 14 days of local daily backups).
 - Structured server logs and metrics.
 - A public status history rather than a point-in-time probe.
 

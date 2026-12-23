@@ -40,6 +40,20 @@ stories live in that one file, so the volume is what makes data survive a redepl
 `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` still take precedence if you move the database off
 the host.
 
+On the host, `qriosera-backup.timer` runs `backup-db.sh` daily at 03:15 (with a randomized
+delay): SQLite's online `.backup`, `PRAGMA integrity_check`, gzip, 14-day retention under
+`/opt/qriosera-platform/backups/`. Backups are local to the box; copy them off-host or move to
+hosted libSQL/Turso if you need to survive losing the instance. Restore steps are in
+[`deploy/README.md`](../deploy/README.md#database-backups).
+
+## Host baseline
+
+`deploy/host/provision.sh` is the idempotent root setup for the model host: 1 GB swapfile,
+SQLite backup tooling, the two-minute local/public health watchdog, SSH hardening drop-in,
+fail2ban for `sshd` and UFW allowing only 22/80/443. It also leaves the existing DuckDNS
+updater (every five minutes from the `ubuntu` crontab) in place. Full runbook and optional
+alert webhook/dead-man's-switch settings: [`deploy/README.md`](../deploy/README.md).
+
 ## 3. Build
 
 The `Dockerfile` is a three-stage build (deps → `next build` → standalone runner). Build for the
@@ -51,7 +65,10 @@ docker build --platform linux/amd64 \
   -t qriosera-platform:latest .
 ```
 
-`.\\deploy\\deploy.ps1` does this, ships the image and restarts the container.
+`deploy.ps1` does this, ships the image and restarts the container; both `deploy.ps1` and the
+manual `Deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`) run the same
+host-side `deploy/remote.sh` script. The workflow's required repository secrets are listed in
+[`deploy/README.md`](../deploy/README.md#automated-deploy-from-github-actions).
 
 Generation routes declare `maxDuration = 110` seconds to match the platform limit. The upstream
 timeout is 100 s, leaving headroom for serialization.
@@ -73,6 +90,8 @@ After deploy:
 - `GET /v1/models` → one model
 - `GET /api/status` → upstream reachability
 - `GET /api/repo` → live repository snapshot
+- `npm run smoke` → the production probe (`scripts/smoke.mjs`) checks the endpoints, OpenAPI
+  version, docs, sitemap, robots and share image; the `Uptime` workflow runs it hourly.
 - Sign up, create a key, call `/v1/generations`.
 
 ## Upstream
