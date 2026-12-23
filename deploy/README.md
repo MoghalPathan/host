@@ -276,10 +276,11 @@ sudo docker run -d --name qriosera-platform --restart unless-stopped --network h
 ```
 
 Version tags keep their images on disk until removed; delete old ones you no longer need with
-`sudo docker rmi qriosera-platform:v0.3.0`. To roll back the routing or headers, restore a
-Caddyfile backup (for example `/etc/caddy/Caddyfile.bak`) and reload Caddy; the model server is
-untouched by the platform deploy. To roll back host scripts, check out the previous commit and
-re-run `sudo bash deploy/host/provision.sh`.
+`sudo docker rmi qriosera-platform:v0.3.0`. To roll back the routing or headers, copy the live
+file aside before editing, restore a timestamped backup (on this host `/etc/caddy/Caddyfile.bak`
+holds the previous platform config) and reload Caddy; the model server is untouched by the
+platform deploy. To roll back host scripts, check out the previous commit and re-run
+`sudo bash deploy/host/provision.sh`.
 
 ## Operations
 
