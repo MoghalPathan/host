@@ -9,7 +9,7 @@ import { formatRelativeTime } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Changelog",
   description:
-    "What shipped on QrioSera Platform, release by release: the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
+    "What shipped on QrioSera Platform, release by release: the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
 };
 
 interface Release {
@@ -23,8 +23,38 @@ interface Release {
 
 const RELEASES: Release[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-23",
+    name: "Production flight",
+    summary:
+      "The platform now runs at qriosera.duckdns.org next to the model server, reads the training repository live, publishes an OpenAPI spec and ships with an automated test suite.",
+    tags: ["DuckDNS", "OpenAPI", "GitHub", "Tests", "SEO"],
+    groups: [
+      {
+        heading: "New",
+        items: [
+          "Production deployment at qriosera.duckdns.org: Caddy routes /generate and /health to the QrioSera-1 FastAPI server and everything else to the platform container, so the existing model API keeps its contract.",
+          "GET /v1/openapi.json: OpenAPI 3.1 description of /v1/generations, /v1/tokenize and /v1/models, generated from the same constants the routes validate against and the package version.",
+          "Model page at /model and GET /api/repo: cached snapshot of the MoghalPathan/QrioSera training repository (overview, recent commits, root tree) with a clear live: false fallback when GitHub is unreachable or rate-limited.",
+          "Repository activity panels on /changelog for both the training repo and this platform repo.",
+          "Automated test suite (npm test, Node test runner + tsx) covering gateway validation and upstream error mapping, key lifecycle and rotation, rate limits, usage aggregation, GitHub fallbacks, the OpenAPI builder and route handlers; CI now runs it before the build.",
+          "sitemap.xml, robots.txt and a generated Open Graph image for link previews.",
+        ],
+      },
+      {
+        heading: "Changed",
+        items: [
+          "The platform liveness probe is GET /api/health; GET /health on the public hostname belongs to the model server and reports its status and parameter count. The in-app docs and sidebar now say so and link the OpenAPI spec.",
+          "Docker builds opt into Next.js standalone output via NEXT_OUTPUT=standalone, so local and CI builds keep the standard server that next start expects.",
+          "deploy.ps1 tags the current image as qriosera-platform:previous on the host before loading a new one, making rollback a one-command operation.",
+          "README and deployment docs describe the DuckDNS host as the supported target instead of the untested Vercel setup.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.2.0",
-    date: "2026-12-22",
+    date: "2026-12-16",
     name: "Mission Control",
     summary:
       "A full SpaceX-inspired redesign and a set of features that close the loop between generating a story, sharing it and operating an account.",
@@ -62,7 +92,7 @@ const RELEASES: Release[] = [
   },
   {
     version: "0.1.0",
-    date: "2026-12-22",
+    date: "2026-12-14",
     name: "First flight",
     summary: "First complete beta of the QrioSera Platform: the developer API, console and documentation.",
     tags: ["Beta", "API", "Console"],

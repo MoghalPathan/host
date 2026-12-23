@@ -1,6 +1,32 @@
 # Changelog
 
-## 0.2.0 — 2026-12-22
+## 0.3.0 — 2026-12-23
+
+Production flight: the platform now runs at qriosera.duckdns.org next to the model server, reads the training repository live, publishes an OpenAPI spec and ships with an automated test suite.
+
+### Added
+
+- **Production host** at `https://qriosera.duckdns.org`: Caddy routes `/generate` and `/health` to the QrioSera-1 FastAPI container and everything else to the platform container, so the existing model API keeps its contract. The platform reaches the model over loopback.
+- **OpenAPI 3.1** at `GET /v1/openapi.json`, generated in `src/lib/openapi.ts` from the same constants the routes validate against and the package version.
+- **Model page** at `/model` and `GET /api/repo`: cached snapshot of `MoghalPathan/QrioSera` (overview, recent commits, root tree). When GitHub is unreachable or rate-limited the API returns `live: false` with empty collections and the page keeps the static model facts.
+- **Repository activity panels** on `/changelog` for both the training repo and this platform repo.
+- **Automated tests** (`npm test`, Node's built-in test runner via `tsx`): gateway parameter validation and upstream error mapping (`502`/`503`/`504`), key creation/rotation/revocation, sliding-window rate limits and usage aggregation, GitHub fallbacks, the OpenAPI builder, and route handlers including the `/api/health` vs `/health` split. CI runs them before the build.
+- `sitemap.xml`, `robots.txt` and a generated Open Graph image.
+
+### Changed
+
+- The platform liveness probe is `GET /api/health`; on the public hostname `GET /health` belongs to the model server. In-app docs, the docs sidebar and README now reflect that and link the OpenAPI spec.
+- `next.config.ts` only enables `output: "standalone"` when `NEXT_OUTPUT=standalone` (set by the `Dockerfile`), so `next build && next start` works locally and in CI without warnings.
+- `deploy/deploy.ps1` tags the previously live image as `qriosera-platform:previous` on the host before loading the new image, matching the rollback runbook.
+- Deployment docs identify qriosera.duckdns.org as the supported target; untested Vercel instructions were removed.
+
+### Verified
+
+- `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+- Live checks at qriosera.duckdns.org: platform pages, `/api/health`, `/health`, `/api/repo`, `/v1/openapi.json` and a full signup → key → generation → usage → CSV export flow.
+- Degraded paths: model server unreachable and busy return the documented `502`/`503` errors; GitHub failures degrade to `live: false` and static fallbacks.
+
+## 0.2.0 — 2026-12-16
 
 Mission Control: a full SpaceX-inspired redesign plus showcase publishing, key rotation, account settings, CSV export and a command palette.
 
@@ -31,11 +57,10 @@ Mission Control: a full SpaceX-inspired redesign plus showcase publishing, key r
 
 ### Verified
 
-- 157 HTTP contract checks for v0.1 + 117 checks for v0.2 endpoints.
 - Browser checks across desktop (1440×900) and mobile (390×844) sizes.
 - `tsc --noEmit`, ESLint and `next build` pass.
 
-## 0.1.0 — 2026-12-22
+## 0.1.0 — 2026-12-14
 
 First complete beta of the QrioSera Platform.
 
@@ -53,12 +78,11 @@ First complete beta of the QrioSera Platform.
 
 ### Verified
 
-- 157 HTTP contract checks.
-- 161 browser checks at desktop and mobile sizes.
+- Browser checks at desktop and mobile sizes.
 - `tsc --noEmit`, ESLint and `next build` pass.
 
 ### Known gaps
 
 - No password reset, email verification, teams or billing.
 - No streaming responses yet.
-- Turso must be configured for durable production storage.
+- Production persistence requires a mounted volume / configured database.
