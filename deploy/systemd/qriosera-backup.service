@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the QrioSera Platform SQLite database
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/qriosera-platform/bin/backup-db.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
