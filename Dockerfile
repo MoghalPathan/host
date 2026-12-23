@@ -4,13 +4,13 @@
 # Build:  docker build --platform linux/amd64 -t qriosera-platform:latest .
 # Run:    see deploy/docker-compose.yml (host network, persistent /data volume).
 
-FROM node:22-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 WORKDIR /app
 # Emit .next/standalone for the runner stage; regular builds keep the standard server.
 ENV NEXT_TELEMETRY_DISABLED=1 \
@@ -22,7 +22,7 @@ ARG NEXT_PUBLIC_SITE_URL=https://qriosera.duckdns.org
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN npm run build
 
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
