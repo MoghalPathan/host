@@ -137,7 +137,7 @@ export function SiteHeader({ user }: { user: AuthUser | null }) {
                 )}
               >
                 {item.label}
-                <span className="font-mono text-[10px] font-normal tracking-[0.2em] text-white/35">
+                <span className="font-mono text-[10px] font-normal tracking-[0.2em] text-white/60">
                   0{i + 1}
                 </span>
               </Link>

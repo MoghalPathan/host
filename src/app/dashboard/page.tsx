@@ -129,7 +129,7 @@ export default async function DashboardOverviewPage() {
             aria-hidden="true"
           />
           <div className="relative">
-            <p className="font-mono text-[10.5px] tracking-[0.22em] text-white/45 uppercase">First steps</p>
+            <p className="font-mono text-[10.5px] tracking-[0.22em] text-white/60 uppercase">First steps</p>
             <h2 className="mt-2 max-w-2xl font-serif text-[28px] leading-[1.02] tracking-[0.01em] text-ink sm:text-[34px]">
               {usage.active_keys === 0 && keys.length === 0
                 ? "Create an API key to call QrioSera-1 from your own apps."

@@ -68,7 +68,7 @@ export function SiteFooter() {
 
           {COLUMNS.map((col) => (
             <div key={col.heading}>
-              <h3 className="font-mono text-[10px] tracking-[0.24em] text-white/40 uppercase">{col.heading}</h3>
+              <h2 className="font-mono text-[10px] tracking-[0.24em] text-white/60 uppercase">{col.heading}</h2>
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((link) => (
                   <li key={link.label}>
@@ -94,7 +94,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] tracking-[0.04em] text-white/40 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] tracking-[0.04em] text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} QrioSera. QrioSera-1 weights are released under Apache-2.0.</p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>Built by</span>
@@ -107,7 +107,7 @@ export function SiteFooter() {
               Naved Korabu
               <ArrowUpRight className="h-3 w-3" />
             </a>
-            <span className="text-white/20">/</span>
+            <span className="text-white/50">/</span>
             <a
               href={SITE.githubUrl}
               target="_blank"

@@ -254,7 +254,7 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
             ].map(([value, label]) => (
               <div key={label} className="bg-black/80 px-4 py-3.5 backdrop-blur">
                 <p className="font-display text-[24px] leading-none font-semibold tracking-[0.02em] text-white">{value}</p>
-                <p className="mt-1.5 font-mono text-[9.5px] tracking-[0.18em] text-white/45 uppercase">{label}</p>
+                <p className="mt-1.5 font-mono text-[9.5px] tracking-[0.18em] text-white/60 uppercase">{label}</p>
               </div>
             ))}
           </div>

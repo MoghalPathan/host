@@ -53,7 +53,11 @@ export function CodeTabs({ tabs, className }: { tabs: CodeTab[]; className?: str
         </div>
         <CopyButton value={active.code} variant="dark" className="shrink-0" />
       </div>
-      <pre className="scroll-thin max-h-[440px] overflow-auto p-4 font-mono text-[12.5px] leading-[1.78] sm:p-5">
+      <pre
+        tabIndex={0}
+        aria-label={`${active.label} example`}
+        className="scroll-thin max-h-[440px] overflow-auto p-4 font-mono text-[12.5px] leading-[1.78] sm:p-5"
+      >
         <code>
           <HighlightedCode code={active.code} lang={active.lang} />
         </code>

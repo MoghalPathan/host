@@ -37,7 +37,7 @@ export default async function ShowcasePage() {
             <h1 className="mt-4 max-w-3xl font-serif text-[clamp(2.8rem,7vw,5.4rem)] leading-[0.86] tracking-[0.005em] text-ink">
               Written by the model.
               <br />
-              <span className="text-white/40">Picked by people.</span>
+              <span className="text-white/60">Picked by people.</span>
             </h1>
             <p className="mt-5 max-w-2xl text-[16px] leading-[1.75] text-ink-soft">
               A small gallery of story openings continued by QrioSera-1. Official examples are marked and kept by the

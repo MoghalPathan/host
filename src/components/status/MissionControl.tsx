@@ -297,7 +297,11 @@ export function MissionControl({ initialStats }: { initialStats: PlatformStats }
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
-          <pre className="scroll-thin overflow-x-auto bg-[#07080a] px-5 py-4 font-mono text-[11.5px] leading-[1.75] text-ink-soft">
+          <pre
+            tabIndex={0}
+            aria-label="Status JSON"
+            className="scroll-thin overflow-x-auto bg-[#07080a] px-5 py-4 font-mono text-[11.5px] leading-[1.75] text-ink-soft"
+          >
 {JSON.stringify(
   {
     platform: "operational",

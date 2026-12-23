@@ -42,6 +42,8 @@ export function CodeBlock({
         </div>
       )}
       <pre
+        tabIndex={0}
+        aria-label={filename ? `${filename} code` : "Code example"}
         className={cx(
           "scroll-thin overflow-x-auto font-mono leading-[1.75] text-night-text",
           compact ? "p-4 pr-24 text-[12px]" : "p-4 pr-24 text-[12.5px] sm:p-5 sm:pr-24",

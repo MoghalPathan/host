@@ -258,7 +258,7 @@ console.log(generation.text, generation.usage);`;
             A small language
             <br />
             model.
-            <span className="block text-white/35">Now with an API.</span>
+            <span className="block text-white/60">Now with an API.</span>
           </h1>
 
           <div className="mt-9 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
@@ -294,7 +294,7 @@ console.log(generation.text, generation.usage);`;
                 <p className="font-display text-[34px] leading-none font-semibold tracking-[0.01em] text-white tabular-nums">
                   {s.value}
                 </p>
-                <p className="mt-2 font-mono text-[10px] tracking-[0.22em] text-white/45 uppercase">{s.label}</p>
+                <p className="mt-2 font-mono text-[10px] tracking-[0.22em] text-white/65 uppercase">{s.label}</p>
               </div>
             ))}
           </div>
@@ -324,7 +324,7 @@ console.log(generation.text, generation.usage);`;
               <div key={f.title} className="group flex flex-col bg-paper p-6 transition hover:bg-panel-2 sm:p-8">
                 <div className="flex items-center justify-between">
                   <f.icon className="h-5 w-5 text-white/70 transition group-hover:text-white" aria-hidden="true" />
-                  <span className="font-mono text-[10px] tracking-[0.22em] text-white/30">
+                  <span className="font-mono text-[10px] tracking-[0.22em] text-white/55">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                 </div>
@@ -359,7 +359,7 @@ console.log(generation.text, generation.usage);`;
             <h2 className="mt-5 font-display text-[clamp(2.4rem,4.6vw,4rem)] leading-[0.9] font-semibold tracking-[0.005em] text-ink uppercase">
               Give it a first line.
               <br />
-              <span className="text-white/40">It writes the rest.</span>
+              <span className="text-white/60">It writes the rest.</span>
             </h2>
             <p className="mt-5 text-[15.5px] leading-[1.75] text-ink-soft">
               This is the real QrioSera-1, not a recording. It runs on a small CPU server, so give it a few seconds —
@@ -415,7 +415,7 @@ console.log(generation.text, generation.usage);`;
             <h2 className="mt-5 font-display text-[clamp(2.4rem,4.6vw,4rem)] leading-[0.9] font-semibold tracking-[0.005em] text-white uppercase">
               One endpoint.
               <br />
-              <span className="text-white/40">Predictable JSON.</span>
+              <span className="text-white/60">Predictable JSON.</span>
             </h2>
             <p className="mt-5 text-[15px] leading-[1.75] text-white/65">
               Send a first line to{" "}
@@ -427,7 +427,7 @@ console.log(generation.text, generation.usage);`;
 
             <dl className="mt-8 space-y-4 border-t border-white/10 pt-7 text-[14px] leading-relaxed">
               <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
+                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/65 uppercase">
                   Auth
                 </dt>
                 <dd className="text-white/65">
@@ -435,7 +435,7 @@ console.log(generation.text, generation.usage);`;
                 </dd>
               </div>
               <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
+                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/65 uppercase">
                   Parameters
                 </dt>
                 <dd className="text-white/65">
@@ -447,7 +447,7 @@ console.log(generation.text, generation.usage);`;
                 </dd>
               </div>
               <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
+                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/65 uppercase">
                   Returns
                 </dt>
                 <dd className="text-white/65">
@@ -458,7 +458,7 @@ console.log(generation.text, generation.usage);`;
                 </dd>
               </div>
               <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
+                <dt className="w-32 shrink-0 pt-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/65 uppercase">
                   Limits
                 </dt>
                 <dd className="text-white/65">
@@ -492,7 +492,7 @@ console.log(generation.text, generation.usage);`;
               <h2 className="mt-5 font-display text-[clamp(2.4rem,5vw,4.2rem)] leading-[0.9] font-semibold tracking-[0.005em] text-ink uppercase">
                 Small by design.
                 <br />
-                <span className="text-white/40">Honest about it.</span>
+                <span className="text-white/60">Honest about it.</span>
               </h2>
             </div>
             <div>
@@ -622,7 +622,7 @@ console.log(generation.text, generation.usage);`;
               <h2 className="mt-5 font-display text-[clamp(2.4rem,5vw,4.2rem)] leading-[0.9] font-semibold tracking-[0.005em] text-ink uppercase">
                 Watch it fly.
                 <br />
-                <span className="text-white/40">In the open.</span>
+                <span className="text-white/60">In the open.</span>
               </h2>
             </div>
             <p className="max-w-xl text-[15.5px] leading-[1.75] text-ink-soft">
@@ -638,7 +638,7 @@ console.log(generation.text, generation.usage);`;
             >
               <div className="flex items-center justify-between">
                 <Radio className="h-5 w-5 text-good" aria-hidden="true" />
-                <span className="font-mono text-[10px] tracking-[0.2em] text-white/35 uppercase">Live</span>
+                <span className="font-mono text-[10px] tracking-[0.2em] text-white/60 uppercase">Live</span>
               </div>
               <h3 className="mt-8 font-display text-[28px] leading-[0.95] font-semibold tracking-[0.015em] text-ink uppercase">
                 Mission Control
@@ -660,7 +660,7 @@ console.log(generation.text, generation.usage);`;
             >
               <div className="flex items-center justify-between">
                 <Telescope className="h-5 w-5 text-white/70" aria-hidden="true" />
-                <span className="font-mono text-[10px] tracking-[0.2em] text-white/35 uppercase">
+                <span className="font-mono text-[10px] tracking-[0.2em] text-white/60 uppercase">
                   {featured.length > 0 ? `${featured.length}+ published` : "Opt-in"}
                 </span>
               </div>
@@ -678,7 +678,7 @@ console.log(generation.text, generation.usage);`;
                         {item.prompt}
                         <span className="text-ink-soft">{item.continuation}</span>
                       </p>
-                      <p className="mt-1.5 font-mono text-[10px] tracking-[0.12em] text-white/35 uppercase">
+                      <p className="mt-1.5 font-mono text-[10px] tracking-[0.12em] text-white/60 uppercase">
                         {item.author_name}
                         {item.official ? " · Official example" : ""} · {formatDate(item.created_at)}
                       </p>
@@ -703,7 +703,7 @@ console.log(generation.text, generation.usage);`;
             >
               <div className="flex items-center justify-between">
                 <Globe className="h-5 w-5 text-white/70" aria-hidden="true" />
-                <span className="font-mono text-[10px] tracking-[0.2em] text-white/35 uppercase">Releases</span>
+                <span className="font-mono text-[10px] tracking-[0.2em] text-white/60 uppercase">Releases</span>
               </div>
               <h3 className="mt-8 font-display text-[28px] leading-[0.95] font-semibold tracking-[0.015em] text-ink uppercase">
                 Changelog
@@ -924,7 +924,7 @@ console.log(generation.text, generation.usage);`;
                 Read the docs
               </Link>
             </div>
-            <p className="font-mono text-[10.5px] tracking-[0.2em] text-white/45 uppercase">
+            <p className="font-mono text-[10.5px] tracking-[0.2em] text-white/65 uppercase">
               Free during beta · no credit card · {LIMITS.requestsPerMinute} requests/min
             </p>
           </div>

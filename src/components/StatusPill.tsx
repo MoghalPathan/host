@@ -88,7 +88,7 @@ export function StatusPill({
       <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", dot)} aria-hidden="true" />
       <span>{label}</span>
       {showLatency && state === "ok" && status?.upstream.latency_ms !== null && status?.upstream.latency_ms !== undefined ? (
-        <span className={tone === "dark" ? "text-white/35" : "text-muted-2"}>
+        <span className={tone === "dark" ? "text-white/60" : "text-muted-2"}>
           · {Math.round(status.upstream.latency_ms)} ms
         </span>
       ) : null}

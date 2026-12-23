@@ -369,7 +369,7 @@ export default async function UsagePage({
             </div>
           </div>
         ) : (
-          <div className="scroll-thin overflow-x-auto">
+          <div className="scroll-thin overflow-x-auto" role="region" aria-label="Request log" tabIndex={0}>
             <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-line bg-paper-2/40 font-mono text-[10px] tracking-[0.12em] text-muted uppercase">
