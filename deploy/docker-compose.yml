@@ -23,6 +23,12 @@ services:
       NEXT_PUBLIC_SITE_URL: https://qriosera.duckdns.org
     volumes:
       - ./data:/data
+    # Keep container logs bounded so a noisy crash loop cannot fill the 19 GB root disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         - CMD
