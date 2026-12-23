@@ -160,6 +160,11 @@ curl ${baseUrl}/v1/generations \\
             blurb: "What QrioSera-1 is, how it was trained, and what it can’t do.",
           },
           {
+            href: "/docs/training",
+            title: "Train it yourself",
+            blurb: "Train QrioSera-1 from scratch, serve it locally and point the platform at it.",
+          },
+          {
             href: "/model",
             title: "Model & training repository",
             blurb: "The live GitHub repository, training pipeline and inference server behind the API.",

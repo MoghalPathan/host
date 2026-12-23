@@ -44,4 +44,4 @@ Free-text cells are quoted and values starting with `=`, `+`, `-`, `@`, tab or c
 
 ## Command palette
 
-`Ctrl/Cmd + K`, or the header and docs sidebar search buttons, opens `src/components/CommandPalette.tsx`. It lists 22 destinations across docs, platform pages, console screens and account pages. Typing filters by title and keywords; `ArrowUp`/`ArrowDown` move, `Enter` navigates and `Escape` closes. A query with no match shows an empty state.
+`Ctrl/Cmd + K`, or the header and docs sidebar search buttons, opens `src/components/CommandPalette.tsx`. It lists 24 destinations across docs, platform pages, console screens and account pages. Typing filters by title and keywords; `ArrowUp`/`ArrowDown` move, `Enter` navigates and `Escape` closes. A query with no match shows an empty state.

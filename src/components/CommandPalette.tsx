@@ -25,6 +25,7 @@ const ENTRIES: Entry[] = [
   { title: "Rate limits", hint: "20 req/min per key, 2,000 req/day", href: "/docs/rate-limits", group: "Docs", keywords: "429 rate limit quota retry-after window headers" },
   { title: "Errors", hint: "Error envelope, codes and HTTP statuses", href: "/docs/errors", group: "Docs", keywords: "error codes 400 401 404 429 500 504 invalid_request" },
   { title: "Examples", hint: "Python, Node.js, browser and curl clients", href: "/docs/examples", group: "Docs", keywords: "python javascript node curl snippet retry" },
+  { title: "Train it yourself", hint: "Train QrioSera-1, serve it and connect the platform", href: "/docs/training", group: "Docs", keywords: "train training tinystories tokenizer data prepare setup pip train.py checkpoints uvicorn self-host local generate" },
   { title: "Live demo", hint: "Try QrioSera-1 without an account", href: "/#demo", group: "Platform", keywords: "demo try story prompt" },
   { title: "Pricing", hint: "Free during beta, open weights", href: "/#pricing", group: "Platform", keywords: "price free beta cost self-host apache" },
   { title: "FAQ", hint: "Common questions answered plainly", href: "/#faq", group: "Platform", keywords: "questions help faq chatgpt streaming stored" },

@@ -272,6 +272,11 @@ export default async function ModelsPage() {
             title: "Examples",
             blurb: "Copy-paste Python and JavaScript clients with retries.",
           },
+          {
+            href: "/docs/training",
+            title: "Train it yourself",
+            blurb: "Train the model from scratch, run the inference server and connect the platform.",
+          },
         ]}
       />
     </>

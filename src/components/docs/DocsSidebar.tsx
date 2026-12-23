@@ -37,6 +37,10 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     ],
   },
   {
+    label: "Guides",
+    items: [{ href: "/docs/training", label: "Train it yourself" }],
+  },
+  {
     label: "Platform",
     items: [
       { href: "/playground", label: "Playground" },

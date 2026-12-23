@@ -13,6 +13,7 @@ const DOC_PAGES = [
   "/docs/rate-limits",
   "/docs/errors",
   "/docs/examples",
+  "/docs/training",
 ];
 
 type Entry = {

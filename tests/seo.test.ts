@@ -18,7 +18,7 @@ describe("sitemap", () => {
   });
 
   it("lists every public page and docs section with absolute URLs", () => {
-    assert.equal(urls.length, 14);
+    assert.equal(urls.length, 15);
     assert.ok(urls.includes(`${origin}/`));
     for (const path of [
       "/docs",
@@ -29,6 +29,7 @@ describe("sitemap", () => {
       "/docs/rate-limits",
       "/docs/errors",
       "/docs/examples",
+      "/docs/training",
       "/playground",
       "/model",
       "/showcase",

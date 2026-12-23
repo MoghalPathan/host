@@ -141,6 +141,10 @@ export default async function ModelPage() {
               Model card
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
+            <Link href="/docs/training" className="btn btn-ghost h-10 px-3">
+              Train it yourself
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </header>
 
@@ -196,7 +200,7 @@ export default async function ModelPage() {
                   <span className="flex items-center gap-2 font-mono text-[10px] text-muted">
                     <GitBranch className="h-3 w-3" aria-hidden="true" />
                     {latest.shortSha}
-                    <span className="text-white/20">/</span>
+                    <span className="text-muted-2">/</span>
                     {latest.login ?? latest.author}
                     <span className="ml-auto flex items-center gap-1.5">
                       <Clock className="h-3 w-3" aria-hidden="true" />
@@ -332,7 +336,7 @@ export default async function ModelPage() {
             {PIPELINE.map((item) => (
               <li key={item.step} className="group bg-paper px-5 py-5 transition hover:bg-paper-2">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-display text-[26px] leading-none font-semibold text-white/25 tabular-nums">
+                  <span className="font-display text-[26px] leading-none font-semibold text-white/50 tabular-nums">
                     {item.step}
                   </span>
                   <code className="truncate font-mono text-[10px] text-muted-2">{item.path}</code>
@@ -425,6 +429,10 @@ export default async function ModelPage() {
             Apache-2.0 licensed, {formatNumber(MODEL.params)} parameters, {LIMITS.maxNewTokens}-token output cap. Read the{" "}
             <Link href="/docs/models" className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
               full model card
+            </Link>
+            , learn how to{" "}
+            <Link href="/docs/training" className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
+              train it yourself
             </Link>{" "}
             or call it from your own app.
           </p>
