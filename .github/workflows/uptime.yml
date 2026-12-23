@@ -1,0 +1,29 @@
+name: Uptime
+
+# Hourly external probe of the production site. A failing run surfaces in the
+# repository's Actions tab and GitHub sends the usual failed-workflow email.
+# (Scheduled workflows pause after 60 days without repository activity; the
+# deploy workflow and commits keep the repository active.)
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check production endpoints
+        run: node scripts/smoke.mjs
