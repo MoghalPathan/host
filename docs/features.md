@@ -18,8 +18,9 @@ The page is a client component (`src/components/status/MissionControl.tsx`) fed 
 An opt-in gallery of playground runs their authors chose to publish. See [ADR 0012](./decisions/0012-opt-in-showcase.md).
 
 - **Publishing** happens from a successful playground result via the **Publish** button and a confirmation dialog. The title is optional (the server derives one from the opening line, truncated to 58 characters plus `…`). The server recomputes token counts and clamps sampling parameters to API ranges.
+- **Official examples** are starter stories with `user_id = "official"` and author `QrioSera`. `GET /api/showcase` and the gallery set `official: true` on them, show an **Official example** label and keep the delete route owner-only, so nobody's session can remove them. `npx tsx scripts/seed-showcase.ts` generates six of them through the live model and prints idempotent `INSERT OR IGNORE` SQL (fixed `pub_official_*` ids, spaced timestamps); apply it with `sqlite3`.
 - **Storage** lives in the `showcase` table. `author_name` is a snapshot at publish time, so later renames do not rewrite old stories.
-- **Reading** is public (`GET /api/showcase`, newest first). The response includes a `mine` flag computed for the current session and never exposes `user_id`.
+- **Reading** is public (`GET /api/showcase`, newest first). The response includes `mine` and `official` flags computed for the viewer and never exposes `user_id`.
 - **Removing** is owner-only (`DELETE /api/showcase/:id`); anything else is `404 showcase_not_found`.
 - **Limits**: 25 stories per account, title ≤ 70 code points, prompt ≤ 500, continuation ≤ 4,000. A full account gets `400 showcase_limit_reached`.
 

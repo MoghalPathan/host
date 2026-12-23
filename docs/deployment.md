@@ -46,6 +46,30 @@ delay): SQLite's online `.backup`, `PRAGMA integrity_check`, gzip, 14-day retent
 hosted libSQL/Turso if you need to survive losing the instance. Restore steps are in
 [`deploy/README.md`](../deploy/README.md#database-backups).
 
+### Official Showcase examples
+
+The Showcase has six official starter stories marked **Official example**. They are not owned by
+any account: their rows use `user_id = "official"` and author `QrioSera`, so the owner-only
+delete route can never remove them. Generate the SQL from a machine that can reach the model
+(defaults to `https://qriosera.duckdns.org`):
+
+```bash
+npm run seed:showcase -- --out showcase-seed.sql
+```
+
+Each prompt is sent to `/generate`, continuation tokens are recounted with the platform
+tokenizer and the script prints `INSERT OR IGNORE` statements with fixed `pub_official_*` ids, a
+short transaction and spaced timestamps. Re-running only adds missing stories. Apply the file
+on the host:
+
+```bash
+sudo sqlite3 /opt/qriosera-platform/data/qriosera.db < showcase-seed.sql
+```
+
+`--base-time` anchors the displayed dates (ISO date or epoch ms) and `--upstream` points at a
+different model server. `provision.sh` installs `sqlite3`; the SQL is safe to apply while the
+platform is serving.
+
 ## Host baseline
 
 `deploy/host/provision.sh` is the idempotent root setup for the model host: 1 GB swapfile,

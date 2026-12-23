@@ -23,6 +23,9 @@ temp directory and a mocked `fetch` for the model server and GitHub:
 - `routes.test.ts` — `/api/health` vs `/health`, degraded `/api/status`, `/api/repo` live and
   fallback responses, and the full `/v1/generations` pipeline (auth, limits, mocked model,
   request id) including upstream-busy and upstream-down responses.
+- `showcase.test.ts` — official example flag on `user_id = "official"`, newest-first ordering, no
+  `user_id` in responses, token recounting and clamping on publish, derived titles, the 25-story
+  cap and owner-only deletion.
 - `seo.test.ts` — sitemap routes, robots rules and share-card metadata.
 
 ## HTTP contract suites
@@ -72,4 +75,6 @@ npm run lint
 npm run build
 ```
 
-All four pass on the committed tree. The tokenizer parity checker is `npx tsx scripts/check-tokenizer.ts <reference.json>`.
+All four pass on the committed tree. After a deploy, `npm run smoke` probes the live host end to
+end and the hourly `Uptime` workflow runs the same script. The tokenizer parity checker is
+`npx tsx scripts/check-tokenizer.ts <reference.json>`.

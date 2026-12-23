@@ -12,7 +12,7 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 
 - **Landing page + live demo** — full-bleed hero and a real live demo capped at 6 tries per 5 minutes per hashed IP, plus numbered sections for capabilities, API, model card, pricing and FAQ.
 - **Mission Control** (`/status`) — live platform checks, a real health probe of the QrioSera-1 inference server, aggregate usage telemetry (counts only, 429s excluded) and published limits, with 30-second auto-refresh.
-- **Showcase** (`/showcase`) — opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove one.
+- **Showcase** (`/showcase`) — official starter examples marked as such, plus an opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove a community story. `npm run seed:showcase` generates the official examples from the live model as idempotent SQL.
 - **Changelog** (`/changelog`) — plain-language release notes for what actually shipped.
 - **Command palette** — ⌘K / Ctrl+K (or the header and docs search buttons) to jump across docs, platform pages, console screens and account pages; arrow keys + Enter.
 - **Model & repository** (`/model`) — what QrioSera-1 is, and a live snapshot of the `MoghalPathan/QrioSera` training repository (overview, recent commits, root tree) from `/api/repo`, with a static fallback when GitHub is unreachable.
@@ -227,6 +227,7 @@ Dockerfile                Multi-stage standalone production image
 scripts/
   check-tokenizer.ts      Compare TS tokenizer against Python reference vectors
   import-tokenizer.mjs    Re-import vocab/merges from the model repo
+  seed-showcase.ts        Generate official starter stories as idempotent SQL
   smoke.mjs               Production smoke / uptime probe (npm run smoke)
 ```
 
@@ -244,7 +245,7 @@ cd /opt/qriosera-platform
 sudo docker compose up -d
 ```
 
-From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, loads it and restarts the container. The full runbook, including the Caddyfile and rollback steps, is in [`deploy/README.md`](deploy/README.md).
+From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, loads it and restarts the container. The same host-side steps run from the manual **Deploy** GitHub Actions workflow (`workflow_dispatch`) once the repository secrets are set. The full runbook, including the Caddyfile, host baseline, backups and rollback steps, is in [`deploy/README.md`](deploy/README.md).
 
 The platform talks to the model over loopback (`QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860`) and keeps its SQLite database on the `/data` volume. `/health` is intentionally the model's health endpoint; the platform's own probe is `/api/health`.
 

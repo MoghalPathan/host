@@ -114,6 +114,29 @@ sudo docker compose up -d
 The backups are local to the host. Copy them off-host (or move to hosted libSQL/Turso) if
 you need to survive losing the instance itself.
 
+### Official Showcase examples
+
+The six starter stories on `/showcase` are rows with `user_id = "official"` and author
+`QrioSera`. They are rendered with an **Official example** badge and cannot be removed through
+the owner-only delete route. Generate their SQL locally (through the public model endpoint):
+
+```bash
+npm run seed:showcase -- --out showcase-seed.sql
+```
+
+The script calls `/generate` for each prompt, recounts tokens with the platform tokenizer and
+writes `INSERT OR IGNORE` statements with fixed `pub_official_*` ids and dates spaced over the
+past few days. Upload and apply once on the host:
+
+```powershell
+scp -4 -i $key showcase-seed.sql ubuntu@qriosera.duckdns.org:/tmp/showcase-seed.sql
+ssh -4 -i $key ubuntu@qriosera.duckdns.org "sudo sqlite3 /opt/qriosera-platform/data/qriosera.db < /tmp/showcase-seed.sql"
+```
+
+Re-running the file only inserts missing rows, so it is safe to apply again after adding new
+stories to the script. `--base-time` anchors the dates and `--upstream` selects another model
+server; `sqlite3` is installed by `provision.sh`.
+
 ### Health watchdog
 
 `qriosera-health.timer` runs `health-watch.sh` every two minutes. It probes four endpoints:
