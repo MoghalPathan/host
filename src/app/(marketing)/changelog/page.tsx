@@ -23,6 +23,30 @@ interface Release {
 
 const RELEASES: Release[] = [
   {
+    version: "0.3.3",
+    date: "2026-12-23",
+    name: "Ground support",
+    summary:
+      "The passing Dependabot updates adopted into main, GitHub Actions on checkout/setup-node v7 and an Uptime run on every push that touches the probe.",
+    tags: ["Dependencies", "CI"],
+    groups: [
+      {
+        heading: "Changed",
+        items: [
+          "tailwindcss and @tailwindcss/turbopack bumped from 4.3.3 to 4.3.5, and @types/node from ^20 to ^26 (26.6.12) from Dependabot PRs #3 and #5.",
+          "actions/checkout and actions/setup-node bumped from v4 to v7 across the CI, Deploy and Uptime workflows (Dependabot PR #2).",
+          "The Uptime workflow now also runs on pushes to main that change .github/workflows/uptime.yml or scripts/smoke.mjs, so probe edits are verified immediately; the hourly schedule stays at :17.",
+        ],
+      },
+      {
+        heading: "Deferred",
+        items: [
+          "Dependabot PR #4 (TypeScript 7.1.2) fails the CI typecheck and PR #1 (node:26-bookworm-slim Docker base) is a runtime major; both stay open for a deliberate upgrade.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.2",
     date: "2026-12-23",
     name: "Clear signal",

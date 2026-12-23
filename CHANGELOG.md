@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.3 — 2026-12-23
+
+Ground support: the passing Dependabot updates adopted into `main`, Actions on checkout/setup-node v7 and an extra Uptime trigger so probe edits are tested on push.
+
+### Changed
+
+- **Dependencies**: `tailwindcss` and `@tailwindcss/turbopack` 4.3.3 → 4.3.5; `@types/node` `^20` → `^26` (26.6.12).
+- **GitHub Actions**: `actions/checkout` and `actions/setup-node` v4 → v7 in the CI, Deploy and Uptime workflows (Dependabot PRs #2, #3 and #5).
+- **Uptime workflow**: also runs on pushes to `main` that change `.github/workflows/uptime.yml` or `scripts/smoke.mjs`, so probe edits are verified immediately; the hourly schedule at :17 is unchanged.
+
+### Deferred
+
+- Dependabot PR #4 (TypeScript 7.1.2) fails the CI typecheck and #1 (`node:26-bookworm-slim` Docker base) is a runtime major left for a planned upgrade; both stay open.
+
+### Verified
+
+- `npm test` (89/89), `npx tsc --noEmit`, `npm run lint` and `npm run build` pass; the CI and Uptime runs on the release push succeed.
+
 ## 0.3.2 — 2026-12-23
 
 Clear signal: accessibility fixes across the site, a branded 404 page, a step-by-step training guide, Caddy security headers, version-tagged deploys and README badges now that the platform repository is public.
