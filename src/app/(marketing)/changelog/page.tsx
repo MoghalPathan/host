@@ -55,6 +55,12 @@ const RELEASES: Release[] = [
           "Docs: new deploy runbook covering host layout, provisioning, backups/restore, watchdog, SSH/firewall, DuckDNS, rollback and the optional GITHUB_TOKEN, plus updated deployment, observability and roadmap pages.",
         ],
       },
+      {
+        heading: "Fixed",
+        items: [
+          "Added src/app/favicon.ico (16, 32 and 48 px) matching the SVG mark so direct browser requests to /favicon.ico, such as on /v1/openapi.json, return an icon instead of a 404.",
+        ],
+      },
     ],
   },
   {

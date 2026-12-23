@@ -20,6 +20,10 @@ Flight operations: daily verified backups, a local and public health watchdog, S
 - Platform container logs use Docker's `json-file` driver capped at three 10 MB files, and the seed script retries transient network errors while fetching stories.
 - `deploy/README.md` is now a full operations runbook (host layout, first deploy, swap, backups and restore, watchdog alerts, SSH/firewall, DuckDNS, optional `GITHUB_TOKEN`, rollback, troubleshooting). `docs/deployment.md`, `docs/observability.md`, `docs/roadmap.md`, `docs/features.md`, `docs/testing.md`, `README.md` and `CONTRIBUTING.md` reflect the new operations and Showcase behavior.
 
+### Fixed
+
+- Added a multi-size `src/app/favicon.ico` matching the SVG mark so browsers that request `/favicon.ico` directly (for example on `/v1/openapi.json` or an error page) get an icon instead of a 404.
+
 ### Verified
 
 - `npm test` (including the new `tests/showcase.test.ts`), `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
