@@ -27,7 +27,9 @@ POST on transitions) and `PING_URL` (dead-man's-switch ping, `/fail` appended on
 
 `scripts/smoke.mjs` (`npm run smoke`) probes production end to end: both liveness endpoints,
 `/api/status`, the OpenAPI version, `/model`, `/docs`, `sitemap.xml`, `robots.txt` and the PNG
-share card. The `Uptime` GitHub Actions workflow runs it hourly; failures show in the Actions
+share card. The `Uptime` GitHub Actions workflow runs it hourly and on pushes that touch the
+workflow or `scripts/smoke.mjs`; it retries up to three times 15 seconds apart so a brief
+platform restart during a deploy is not reported as an outage. Failures show in the Actions
 tab and trigger GitHub's normal failed-workflow notification. The workflow is deliberately
 unauthenticated and read-only — it never touches the host or exposes a key.
 

@@ -2,6 +2,8 @@ name: Uptime
 
 # Hourly external probe of the production site. A failing run surfaces in the
 # repository's Actions tab and GitHub sends the usual failed-workflow email.
+# It also runs on pushes that touch this workflow or the probe, retrying briefly
+# so a platform restart during a deploy is not reported as an outage.
 # (Scheduled workflows pause after 60 days without repository activity; the
 # deploy workflow and commits keep the repository active.)
 on:
@@ -32,4 +34,16 @@ jobs:
         with:
           node-version: 24
       - name: Check production endpoints
-        run: node scripts/smoke.mjs
+        run: |
+          # A deploy restarts the platform container for a few seconds. Retry before
+          # failing so a brief restart is not reported as an outage.
+          for attempt in 1 2 3; do
+            if node scripts/smoke.mjs; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "probe attempt $attempt failed; retrying in 15s" >&2
+              sleep 15
+            fi
+          done
+          exit 1
