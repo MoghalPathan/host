@@ -115,10 +115,21 @@ curl ${baseUrl}/v1/generations \\
       </p>
       <EndpointBadge method="GET" path="/v1/models" />
       <p>Public model catalog. No authentication required.</p>
+      <EndpointBadge method="GET" path="/v1/openapi.json" />
+      <p>
+        Machine-readable OpenAPI 3.1 description of this API, generated from the same limits the routes enforce. No
+        authentication required.
+      </p>
       <EndpointBadge method="GET" path="/api/status" />
       <p>
         Live platform + upstream model-server status as JSON. No authentication required. A lightweight{" "}
-        <code>GET /health</code> only checks that the platform itself is up.
+        <code>GET /api/health</code> only checks that the platform itself is up. On this hostname,{" "}
+        <code>GET /health</code> belongs to the QrioSera-1 inference server and reports its status and parameter count.
+      </p>
+      <EndpointBadge method="GET" path="/api/repo" />
+      <p>
+        Cached snapshot of the <Link href="/model">QrioSera training repository</Link> — overview, recent commits and
+        the root tree. No authentication required; <code>live: false</code> means GitHub could not be reached.
       </p>
 
       <Callout tone="warn" title="Keep your key server-side">
@@ -147,6 +158,11 @@ curl ${baseUrl}/v1/generations \\
             href: "/docs/models",
             title: "Models & model card",
             blurb: "What QrioSera-1 is, how it was trained, and what it can’t do.",
+          },
+          {
+            href: "/model",
+            title: "Model & training repository",
+            blurb: "The live GitHub repository, training pipeline and inference server behind the API.",
           },
         ]}
       />

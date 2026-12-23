@@ -54,7 +54,7 @@ curl ${baseUrl}/v1/tokenize \\
       </p>
       <CodeBlock code={headerExample} lang="bash" filename="Request headers" />
       <p>
-        <code>GET /v1/models</code>, <code>GET /api/status</code> and <code>GET /health</code> are public and do not
+        <code>GET /v1/models</code>, <code>GET /api/status</code>, <code>GET /v1/openapi.json</code> and <code>GET /api/health</code> are public and do not
         require a key. Keys are accepted server-side only — the platform proxies generation to the QrioSera-1 inference
         server, so your key never leaves the platform.
       </p>

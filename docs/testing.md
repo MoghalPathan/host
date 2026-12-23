@@ -1,6 +1,29 @@
 # Testing
 
-The platform is verified at two levels before handoff.
+The automated suite (`npm test`) runs in CI on every push and pull request, before the production
+build. The older HTTP contract and browser suites below were run manually against a production
+build during development.
+
+## Automated suite (`npm test`)
+
+Node's built-in test runner via `tsx` (`tests/*.test.ts`), using throwaway libSQL databases in a
+temp directory and a mocked `fetch` for the model server and GitHub:
+
+- `gateway.test.ts` — prompt/sampling validation boundaries, upstream URL resolution, prompt
+  slicing, finish reasons, token recounts, retry on transport failure and the `502`/`503`/`504`
+  error mapping, plus `checkUpstreamHealth`.
+- `keys.test.ts` — key format and hashing, Bearer parsing, creation/listing/revocation and
+  rotation (old secret invalidated, same key id, revoked keys refused, per-account cap).
+- `usage.test.ts` — prompt previews, request logging, per-key per-minute and per-account 24-hour
+  limits, playground and demo limiters, usage aggregation, CSV export and public stats.
+- `github.test.ts` — repository/commit/tree normalization, conditional `GITHUB_TOKEN` header and
+  graceful `live: false` fallbacks for rate limits, network errors and partial failures.
+- `openapi.test.ts` — the generated OpenAPI 3.1 document and `/v1/openapi.json` route (version,
+  limits, schemas, CORS, caching, preflight).
+- `routes.test.ts` — `/api/health` vs `/health`, degraded `/api/status`, `/api/repo` live and
+  fallback responses, and the full `/v1/generations` pipeline (auth, limits, mocked model,
+  request id) including upstream-busy and upstream-down responses.
+- `seo.test.ts` — sitemap routes, robots rules and share-card metadata.
 
 ## HTTP contract suites
 
@@ -43,9 +66,10 @@ The suites also assert no unexpected console errors, page errors or horizontal o
 ## Static checks
 
 ```bash
+npm test
 npx tsc --noEmit
 npm run lint
 npm run build
 ```
 
-All three pass on the committed tree. The tokenizer parity checker is `npx tsx scripts/check-tokenizer.ts <reference.json>`.
+All four pass on the committed tree. The tokenizer parity checker is `npx tsx scripts/check-tokenizer.ts <reference.json>`.

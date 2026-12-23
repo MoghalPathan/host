@@ -2,8 +2,8 @@
 
 Production runs on the model host, `qriosera.duckdns.org`, next to the QrioSera-1 inference
 container. The runbook — Caddy routing, compose file, first deploy, updates and rollback — lives
-in [`deploy/README.md`](../deploy/README.md). This page covers the app-side requirements and the
-Vercel alternative.
+in [`deploy/README.md`](../deploy/README.md). This page covers the app-side requirements and how
+the platform fits together with the model host.
 
 ## Topology
 
@@ -12,9 +12,10 @@ Vercel alternative.
                    everything else    ──► 127.0.0.1:3000   QrioSera Platform (Next.js)
 ```
 
-The platform container uses `output: "standalone"`, host networking and a `/data` volume for
-SQLite. `/health` stays with the model server because it is part of that public API; the
-platform's own probe is `/api/health`.
+The platform container runs with `output: "standalone"` (the Dockerfile sets
+`NEXT_OUTPUT=standalone`, so other builds keep the standard server), host networking and a
+`/data` volume for SQLite. `/health` stays with the model server because it is part of that
+public API; the platform's own probe is `/api/health`.
 
 ## 1. Environment
 
@@ -55,6 +56,13 @@ docker build --platform linux/amd64 \
 Generation routes declare `maxDuration = 110` seconds to match the platform limit. The upstream
 timeout is 100 s, leaving headroom for serialization.
 
+## Other environments
+
+qriosera.duckdns.org is the supported deployment target and the only one verified end to end.
+Plain `npm run build && npm run start` works on any Node.js host because standalone output is
+opt-in; platforms with an ephemeral filesystem need `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`
+for durable data. Vercel is not a tested target.
+
 ## 4. Verify
 
 After deploy:
@@ -71,12 +79,3 @@ After deploy:
 
 The inference server must expose `POST /generate` and `GET /health`. If it is down, the platform
 stays up and reports the failure; it does not fake completions.
-
-## Vercel alternative
-
-1. Import the repository in Vercel (framework preset: Next.js; no build settings to change).
-2. Create a Turso database and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without these,
-   data lands in `/tmp` and disappears between cold starts.
-3. Set `NEXT_PUBLIC_SITE_URL` to the deployment origin, `DEMO_RATE_SALT` to a long random string
-   and `QRIOSERA_UPSTREAM_URL` to the reachable model server.
-4. Deploy. Generation routes keep `maxDuration = 110`, matching Vercel's function limit.

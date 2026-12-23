@@ -33,6 +33,7 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: "/docs/rate-limits", label: "Rate limits" },
       { href: "/docs/errors", label: "Errors" },
       { href: "/docs/examples", label: "Examples" },
+      { href: "/v1/openapi.json", label: "OpenAPI spec", external: true },
     ],
   },
   {
@@ -88,21 +89,35 @@ export function DocsSidebar() {
                 <ul className="mt-2 space-y-0.5">
                   {group.items.map((item) => {
                     const active = pathname === item.href;
+                    const className = cx(
+                      "block border-l-2 px-3 py-2 text-[13.5px] transition",
+                      active
+                        ? "border-white bg-white/[0.05] font-medium text-ink"
+                        : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
+                    );
                     return (
                       <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          onClick={() => setOpen(false)}
-                          aria-current={active ? "page" : undefined}
-                          className={cx(
-                            "block border-l-2 px-3 py-2 text-[13.5px] transition",
-                            active
-                              ? "border-white bg-white/[0.05] font-medium text-ink"
-                              : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
-                          )}
-                        >
-                          {item.label}
-                        </Link>
+                        {item.external ? (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => setOpen(false)}
+                            className={className}
+                          >
+                            {item.label}
+                            <span aria-hidden="true"> ↗</span>
+                          </a>
+                        ) : (
+                          <Link
+                            href={item.href}
+                            onClick={() => setOpen(false)}
+                            aria-current={active ? "page" : undefined}
+                            className={className}
+                          >
+                            {item.label}
+                          </Link>
+                        )}
                       </li>
                     );
                   })}
@@ -136,20 +151,28 @@ export function DocsSidebar() {
                 <ul className="mt-2 space-y-0.5">
                   {group.items.map((item) => {
                     const active = pathname === item.href;
+                    const className = cx(
+                      "block border-l-2 px-3 py-1.5 text-[13px] transition",
+                      active
+                        ? "border-white bg-white/[0.05] font-medium text-ink"
+                        : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
+                    );
                     return (
                       <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          aria-current={active ? "page" : undefined}
-                          className={cx(
-                            "block border-l-2 px-3 py-1.5 text-[13px] transition",
-                            active
-                              ? "border-white bg-white/[0.05] font-medium text-ink"
-                              : "border-transparent text-muted hover:bg-white/[0.03] hover:text-ink",
-                          )}
-                        >
-                          {item.label}
-                        </Link>
+                        {item.external ? (
+                          <a href={item.href} target="_blank" rel="noreferrer" className={className}>
+                            {item.label}
+                            <span aria-hidden="true"> ↗</span>
+                          </a>
+                        ) : (
+                          <Link
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            className={className}
+                          >
+                            {item.label}
+                          </Link>
+                        )}
                       </li>
                     );
                   })}

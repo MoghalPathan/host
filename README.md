@@ -15,7 +15,8 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 - **Showcase** (`/showcase`) — opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove one.
 - **Changelog** (`/changelog`) — plain-language release notes for what actually shipped.
 - **Command palette** — ⌘K / Ctrl+K (or the header and docs search buttons) to jump across docs, platform pages, console screens and account pages; arrow keys + Enter.
-- **Docs** — eight pages covering authentication, generations, tokenize, models, rate limits, errors, and Python/Node/browser/curl examples. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
+- **Model & repository** (`/model`) — what QrioSera-1 is, and a live snapshot of the `MoghalPathan/QrioSera` training repository (overview, recent commits, root tree) from `/api/repo`, with a static fallback when GitHub is unreachable.
+- **Docs** — eight pages covering authentication, generations, tokenize, models, rate limits, errors, and Python/Node/browser/curl examples, plus an OpenAPI 3.1 spec at `/v1/openapi.json`. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
 - **Auth** — email/password sign-up and sign-in with scrypt hashing, opaque server-side sessions (SHA-256 at rest) and a 30-day `httpOnly` cookie.
 - **Dashboard** — overview, API keys (create with one-time reveal, rotate, revoke, delete; max 10 active), usage charts (7/14/30/90 days, requests or tokens, failed-request markers), per-key breakdown, a recent-requests log and CSV export.
 - **Account settings** (`/dashboard/settings`) — change your display name, change your password (signs out every other session) or permanently delete the account and its data after password confirmation.
@@ -44,10 +45,15 @@ npm run dev
 Open <http://localhost:3000>, create a free account, create an API key under **Dashboard → API keys**, and copy the one-time secret. The SQLite database is created automatically at `.data/qriosera.db` on first use.
 
 ```bash
-npm run build && npm run start   # production build
+npm run build && npm run start   # production build (standard Next server)
+npm test                         # unit + route integration tests (node:test via tsx)
 npm run lint                     # eslint
 npx tsc --noEmit                 # type-check
 ```
+
+Docker sets `NEXT_OUTPUT=standalone` so the production image runs `.next/standalone/server.js`;
+a regular `next build` keeps the standard server, which is what `npm run start` expects. See
+[`docs/testing.md`](docs/testing.md) for what the test suite covers.
 
 ## Environment variables
 
@@ -55,7 +61,7 @@ All variables are optional for local development; see `.env.example`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | request origin, fallback `https://qriosera.vercel.app` | Canonical/OG metadata and the base URL displayed in docs and dashboard code samples |
+| `NEXT_PUBLIC_SITE_URL` | request origin, fallback `https://qriosera.duckdns.org` | Canonical/OG metadata and the base URL displayed in docs and dashboard code samples |
 | `QRIOSERA_UPSTREAM_URL` | `https://qriosera.duckdns.org` | Upstream inference server the gateway calls (`/generate`, `/health`) |
 | `TURSO_DATABASE_URL` (alias `LIBSQL_URL`) | local `.data/qriosera.db` | Hosted libSQL database URL for production |
 | `TURSO_AUTH_TOKEN` (alias `LIBSQL_AUTH_TOKEN`) | — | Token for the hosted database |
@@ -72,8 +78,13 @@ Base URL: `NEXT_PUBLIC_SITE_URL` (or the origin you deployed to). All `/v1` endp
 | `POST /v1/generations` | `Authorization: Bearer qs_live_…` | Continue a story prompt. Returns the **continuation** plus usage. |
 | `POST /v1/tokenize` | Bearer key | Tokenize text with the model's exact byte-level BPE tokenizer. Not rate-limited or logged. |
 | `GET /v1/models` | Public | Model catalog entry and capabilities. |
-| `GET /health` | Public | Platform liveness probe. |
+| `GET /v1/openapi.json` | Public | OpenAPI 3.1 description generated from the same constants the routes enforce. |
+| `GET /api/health` | Public | Platform liveness probe. |
 | `GET /api/status` | Public | Platform + live upstream health, latency, published limits and aggregate usage `stats` (counts only, 429s excluded). |
+| `GET /api/repo` | Public | Cached snapshot of the `MoghalPathan/QrioSera` training repository; `live: false` when GitHub is unavailable. |
+
+On the public hostname `https://qriosera.duckdns.org`, `GET /health` belongs to the QrioSera-1
+inference server and returns its status and parameter count; the platform's probe is `/api/health`.
 
 Dashboard, console and showcase endpoints:
 
@@ -193,9 +204,12 @@ src/
     gateway.ts            Validation, upstream call/retry, health check
     usage.ts              Rate limits, logging, usage aggregation
     github.ts             Live QrioSera repository data (cached, degrades gracefully)
+    openapi.ts            OpenAPI 3.1 document builder (tested, used by /v1/openapi.json)
     tokenizer.ts + tokenizer/{vocab,merges}.json
     db.ts                 libSQL client + idempotent schema
     model-info.ts         Single source of truth for model card + limits
+tests/
+  *.test.ts               Unit + route integration tests (npm test)
 deploy/
   docker-compose.yml      Platform container for the model host (host network, /data volume)
   Caddyfile               One hostname: /generate + /health -> model, everything else -> platform
@@ -226,15 +240,11 @@ From Windows, `.\deploy\deploy.ps1` builds the `linux/amd64` image, ships it, lo
 
 The platform talks to the model over loopback (`QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860`) and keeps its SQLite database on the `/data` volume. `/health` is intentionally the model's health endpoint; the platform's own probe is `/api/health`.
 
-### Vercel alternative
+`deploy.ps1` tags the previously live image as `qriosera-platform:previous` before loading a new one, so rollback starts that image with its data volume intact.
 
-1. Push this directory to a Git repository and import it in Vercel (framework preset: Next.js; no build settings to change).
-2. Create a Turso database and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without these, data lands in `/tmp` and disappears between cold starts.
-3. Set `NEXT_PUBLIC_SITE_URL` to your production origin and `DEMO_RATE_SALT` to a long random string.
-4. Optionally override `QRIOSERA_UPSTREAM_URL` if the inference server lives elsewhere.
-5. Deploy. Generation routes declare `maxDuration = 110` (seconds), matching Vercel's function limit.
+### Other environments
 
-The `/v1/generations`, `/api/playground` and `/api/demo` routes are `force-dynamic`; `@libsql/client` is externalized in `next.config.ts`.
+qriosera.duckdns.org is the supported and verified target. A plain Node.js host works with `npm run build && npm run start` (standalone output is only enabled when `NEXT_OUTPUT=standalone`, which the Dockerfile sets). Hosts with an ephemeral filesystem need `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for durable data. Vercel is not a tested target.
 
 ## Notes and current limitations
 
@@ -242,7 +252,7 @@ The `/v1/generations`, `/api/playground` and `/api/demo` routes are `force-dynam
 - **GitHub integration:** `/model`, `/api/repo` and the changelog activity panel read the public `MoghalPathan/QrioSera` repository through the GitHub API, cached for 30 minutes. Without `GITHUB_TOKEN` the unauthenticated budget is 60 requests/hour; if the API is unavailable the pages fall back to static model facts instead of stale commit data.
 - **Model scope:** QrioSera-1 is a small story-continuation model. It writes simple children's stories and is not a general-purpose assistant.
 - **Beta friction:** there is no password reset, email verification, email change, billing, or team/org support yet. Accounts and keys are single-user. Changing a password requires the current one and signs out every other session; deleting an account requires the current password and removes all of its data.
-- **Rate limiting** uses libSQL request logs and is enforced per key/account; the demo limiter uses a salted SHA-256 of the client IP (`x-forwarded-for` on Vercel) stored in the database.
+- **Rate limiting** uses libSQL request logs and is enforced per key/account; the demo limiter uses a salted SHA-256 of the client IP (`x-forwarded-for` behind a proxy) stored in the database.
 - **Local dev over HTTP:** the session cookie is marked `Secure` only when the request arrives over HTTPS, so localhost login works out of the box.
 
 ## License
