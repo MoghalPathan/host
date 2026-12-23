@@ -4,6 +4,8 @@ Thanks for looking at the platform. It is a small, deliberately dependency-light
 
 ## Local setup
 
+Requires Node.js 20 or newer. `.nvmrc` pins the Node 24 version used for development and CI.
+
 ```bash
 npm install
 npm run dev
@@ -16,14 +18,19 @@ The local SQLite database is created automatically at `.data/qriosera.db`. Copy 
 ```bash
 npx tsc --noEmit
 npm run lint
+npm test
 npm run build
 ```
+
+`npm test` runs the Node test suite via `tsx`; see [`docs/testing.md`](docs/testing.md) for what each file covers. Maintainers can run `npm run smoke` after a deploy to probe the live production site end to end.
 
 If you change the tokenizer, run the parity checker with a Python-generated reference file:
 
 ```bash
 npx tsx scripts/check-tokenizer.ts <reference.json>
 ```
+
+Host and deployment changes are documented in [`deploy/README.md`](deploy/README.md); `.sh` files must keep LF line endings (enforced by `.gitattributes`).
 
 ## Code conventions
 
@@ -35,7 +42,7 @@ npx tsx scripts/check-tokenizer.ts <reference.json>
 
 ## Commit style
 
-Use a short imperative subject (`feat:`, `fix:`, `docs:`, `chore:`), then explain the why in the body. The history is intended to be readable.
+Use a short imperative subject (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`), then explain the why in the body. The history is intended to be readable and each commit should stand on its own.
 
 ## Reporting bugs
 

@@ -6,9 +6,11 @@ What changed and why?
 
 - [ ] `npx tsc --noEmit`
 - [ ] `npm run lint`
+- [ ] `npm test`
 - [ ] `npm run build`
+- [ ] `npm run smoke` (after deploying, or explain why it does not apply)
 - [ ] No secrets, full keys or raw IPs added to logs or fixtures
-- [ ] Docs/limits updated if behavior changed
+- [ ] Docs/limits/changelog updated if behavior changed
 
 ## Screenshots
 
