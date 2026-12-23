@@ -83,7 +83,7 @@ const WINDOWS = [
   [20, 0, 23, 15],
 ];
 
-function pickStart(rng, parts) {
+function pickStart(rng) {
   // Morning/afternoon are most likely; evenings happen but less often.
   const r = rng();
   const [windowIndex] = r < 0.42 ? [0] : r < 0.84 ? [1] : [2];
@@ -159,7 +159,7 @@ function buildSchedule(count, days, seed) {
     let lastMinute = 8 * 60;
     for (let sIdx = 0; sIdx < perSession.length; sIdx++) {
       const size = perSession[sIdx];
-      let { hh, mm } = pickStart(rng, day);
+      let { hh, mm } = pickStart(rng);
       let minuteOfDay = hh * 60 + mm;
       if (minuteOfDay <= lastMinute + 25) minuteOfDay = Math.min(23 * 60 + 5, lastMinute + 40 + Math.floor(rng() * 50));
       for (let c = 0; c < size; c++) {
