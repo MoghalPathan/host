@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.1 — 2026-12-23
+
+Flight operations: daily verified backups, a local and public health watchdog, SSH/firewall hardening and swap on the model host, a manual GitHub Actions deploy workflow, six official Showcase examples and repository housekeeping.
+
+### Added
+
+- **Host baseline** (`deploy/host/provision.sh`): idempotent root setup adding a 1 GB `/swapfile` (`vm.swappiness=20`), `sqlite3`, `fail2ban`, `ufw` and `python3-systemd`; installing the backup and watchdog scripts under `/opt/qriosera-platform/bin` and their systemd units; applying an sshd hardening drop-in (no root or password login, `MaxAuthTries 3`, X11 forwarding off, idle timeout); a systemd-backed fail2ban jail for `sshd`; and UFW allowing only 22/tcp, 80/tcp, 443/tcp and 443/udp. The existing DuckDNS cron updater is documented and left in place.
+- **Daily database backups** (`deploy/host/backup-db.sh`, `qriosera-backup.timer`): run at 03:15 with a random delay, use SQLite's online `.backup`, verify with `PRAGMA integrity_check`, gzip the copy and keep 14 days in `/opt/qriosera-platform/backups/`. Restore and rollback steps are in `deploy/README.md`.
+- **Health watchdog** (`deploy/host/health-watch.sh`, `qriosera-health.timer`): every two minutes probes the platform and model over loopback and public HTTPS, logs state transitions to the journal, exits non-zero when down and optionally posts transitions to `ALERT_WEBHOOK_URL` or pings a dead-man's-switch `PING_URL` from `/opt/qriosera-platform/monitor.env`.
+- **Production smoke probe** (`scripts/smoke.mjs`, `npm run smoke`): nine checks covering both health endpoints, `/api/status`, `/v1/openapi.json` version, `/model`, `/docs`, `sitemap.xml`, `robots.txt` and the PNG share card. The hourly `Uptime` GitHub Actions workflow runs it without touching the host.
+- **Manual Deploy workflow** (`.github/workflows/deploy.yml`): `workflow_dispatch` release job that runs `npm ci` and `npm test`, builds the `linux/amd64` image, uploads it with the compose file, env template and shared `deploy/remote.sh`, restarts the platform and retries `npm run smoke` until production answers. Required repository secrets are documented in `deploy/README.md`.
+- **Official Showcase examples**: items with `user_id = "official"` and author `QrioSera` now carry `official: true`, show an **Official example** badge on `/showcase` and the landing featured strip, and cannot be deleted through the owner-only route. `scripts/seed-showcase.ts` (`npm run seed:showcase`) generates six starter stories through the live model, recounts tokens and prints idempotent `INSERT OR IGNORE` SQL with fixed `pub_official_*` ids.
+- **Repository housekeeping**: `.gitattributes` (LF for scripts/docs/units, CRLF for PowerShell, binary guards), `.editorconfig`, `.nvmrc` (Node 24), weekly Dependabot updates for npm/Actions/Docker, a feature-request issue form, a private vulnerability reporting link and an updated PR template.
+
+### Changed
+
+- `deploy/deploy.ps1` now uploads and runs `deploy/remote.sh` (extracted host-side load, compose restart, rollback tagging and prune) so local and GitHub Actions deploys behave identically.
+- Platform container logs use Docker's `json-file` driver capped at three 10 MB files, and the seed script retries transient network errors while fetching stories.
+- `deploy/README.md` is now a full operations runbook (host layout, first deploy, swap, backups and restore, watchdog alerts, SSH/firewall, DuckDNS, optional `GITHUB_TOKEN`, rollback, troubleshooting). `docs/deployment.md`, `docs/observability.md`, `docs/roadmap.md`, `docs/features.md`, `docs/testing.md`, `README.md` and `CONTRIBUTING.md` reflect the new operations and Showcase behavior.
+
+### Verified
+
+- `npm test` (including the new `tests/showcase.test.ts`), `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+- `npm run seed:showcase` produced six stories from the live model as idempotent SQL.
+
 ## 0.3.0 — 2026-12-23
 
 Production flight: the platform now runs at qriosera.duckdns.org next to the model server, reads the training repository live, publishes an OpenAPI spec and ships with an automated test suite.

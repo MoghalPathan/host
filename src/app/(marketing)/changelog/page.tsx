@@ -9,7 +9,7 @@ import { formatRelativeTime } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Changelog",
   description:
-    "What shipped on QrioSera Platform, release by release: the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
+    "What shipped on QrioSera Platform, release by release: host operations, backups, monitoring and the deploy workflow, the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
 };
 
 interface Release {
@@ -22,6 +22,41 @@ interface Release {
 }
 
 const RELEASES: Release[] = [
+  {
+    version: "0.3.1",
+    date: "2026-12-23",
+    name: "Flight operations",
+    summary:
+      "The host now takes care of itself: daily verified SQLite backups, a two-minute local and public health watchdog with optional alerts, SSH/firewall hardening and swap, a manual GitHub Actions deploy workflow and six official Showcase examples.",
+    tags: ["Operations", "Backups", "Monitoring", "CI/CD", "Showcase"],
+    groups: [
+      {
+        heading: "Operations",
+        items: [
+          "deploy/host/provision.sh: idempotent host setup adding 1 GB swap, sqlite3/fail2ban/ufw, the backup and watchdog units, an sshd hardening drop-in (no root or password login, MaxAuthTries 3, X11 off, idle timeout), a systemd-backed fail2ban jail for sshd and UFW allowing only 22/80/443.",
+          "Daily backups via qriosera-backup.timer: SQLite online .backup, PRAGMA integrity_check, gzip and 14-day retention under /opt/qriosera-platform/backups; restore steps are in deploy/README.md.",
+          "Two-minute health watchdog via qriosera-health.timer: probes the platform and model on loopback and over public HTTPS, logs state transitions to the journal and can post to ALERT_WEBHOOK_URL or ping a dead-man's-switch PING_URL from /opt/qriosera-platform/monitor.env.",
+          "Platform container logs are capped at three 10 MB files via the json-file driver.",
+        ],
+      },
+      {
+        heading: "Deploy and monitoring",
+        items: [
+          "Manual Deploy workflow (.github/workflows/deploy.yml): runs tests, builds the linux/amd64 image on GitHub's runner, ships it with deploy/remote.sh (shared with deploy.ps1), restarts the platform and retries npm run smoke until production answers.",
+          "npm run smoke (scripts/smoke.mjs): nine production checks across both health endpoints, /api/status, /v1/openapi.json, /model, /docs, sitemap.xml, robots.txt and the PNG share card; the hourly Uptime workflow runs the same probe without touching the host.",
+          "deploy/remote.sh extracted from deploy.ps1 so local and CI deploys share rollback tagging, env handling and compose restart.",
+        ],
+      },
+      {
+        heading: "Showcase and repository",
+        items: [
+          "Official Showcase examples: six starter stories with user_id = official and author QrioSera, marked Official example on /showcase and the landing featured strip and protected from owner deletes. npm run seed:showcase generates them through the live model as idempotent SQL.",
+          "Repository housekeeping: .gitattributes (LF for scripts/docs, CRLF for PowerShell, binary guards), .editorconfig, .nvmrc, weekly Dependabot updates, a feature-request issue form, private vulnerability reporting link and an updated PR template and CONTRIBUTING guide.",
+          "Docs: new deploy runbook covering host layout, provisioning, backups/restore, watchdog, SSH/firewall, DuckDNS, rollback and the optional GITHUB_TOKEN, plus updated deployment, observability and roadmap pages.",
+        ],
+      },
+    ],
+  },
   {
     version: "0.3.0",
     date: "2026-12-23",
