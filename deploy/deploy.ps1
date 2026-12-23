@@ -17,6 +17,7 @@ param(
   [string]$Target = "ubuntu@qriosera.duckdns.org",
   [string]$SshKey = "$env:USERPROFILE\OneDrive\Documents\AWS\documind-key.pem",
   [string]$SiteUrl = "https://qriosera.duckdns.org",
+  [string]$Tag = "",
   [switch]$SkipBuild
 )
 
@@ -25,6 +26,9 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $image = "qriosera-platform:latest"
 $tar = Join-Path $env:TEMP "qriosera-platform.tar"
 $gz = "$tar.gz"
+$pkg = Get-Content (Join-Path $repoRoot "package.json") -Raw | ConvertFrom-Json
+$deployTag = if ($Tag) { $Tag } else { "v$($pkg.version)" }
+if ($deployTag -notmatch '^[A-Za-z0-9_.-]+$') { throw "Invalid image tag: $deployTag" }
 
 if (-not (Test-Path $SshKey)) { throw "SSH key not found: $SshKey" }
 
@@ -57,9 +61,9 @@ try {
   scp -4 -i $SshKey "deploy/remote.sh" "${Target}:/tmp/qriosera-platform-remote.sh"
   if ($LASTEXITCODE -ne 0) { throw "scp failed" }
 
-  Write-Host "==> Loading and restarting"
+  Write-Host "==> Loading and restarting ($deployTag)"
   # Shared with the GitHub Actions Deploy workflow so both paths behave identically.
-  ssh -4 -i $SshKey $Target "bash /tmp/qriosera-platform-remote.sh"
+  ssh -4 -i $SshKey $Target "DEPLOY_TAG=$deployTag bash /tmp/qriosera-platform-remote.sh"
   if ($LASTEXITCODE -ne 0) { throw "remote deploy failed" }
 
   Write-Host "==> Done. Verify:"

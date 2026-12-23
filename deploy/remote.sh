@@ -5,9 +5,18 @@
 #   /tmp/qriosera-platform-compose.yml
 #   /tmp/qriosera-platform.env.example
 #
+# Optional DEPLOY_TAG (e.g. DEPLOY_TAG=v0.3.2 bash /tmp/qriosera-platform-remote.sh) also tags
+# the newly loaded image as qriosera-platform:$DEPLOY_TAG for audit and version rollback.
+#
 # Idempotent: creates /opt/qriosera-platform on first deploy, preserves an existing .env and
 # never touches the QrioSera-1 model container.
 set -euo pipefail
+
+DEPLOY_TAG="${DEPLOY_TAG:-}"
+if [ -n "$DEPLOY_TAG" ] && ! [[ "$DEPLOY_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+  echo "invalid DEPLOY_TAG: $DEPLOY_TAG" >&2
+  exit 1
+fi
 
 sudo install -d -o ubuntu -g ubuntu /opt/qriosera-platform
 # The container runs as uid 1001 (nextjs); SQLite needs to own its directory.
@@ -31,6 +40,10 @@ fi
 
 gunzip -c /tmp/qriosera-platform.tar.gz | sudo docker load
 sudo rm -f /tmp/qriosera-platform.tar.gz
+if [ -n "$DEPLOY_TAG" ]; then
+  sudo docker tag qriosera-platform:latest "qriosera-platform:$DEPLOY_TAG"
+  echo "tagged new image as qriosera-platform:$DEPLOY_TAG"
+fi
 cd /opt/qriosera-platform
 sudo docker compose up -d
 sudo docker image prune -f >/dev/null

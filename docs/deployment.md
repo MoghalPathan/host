@@ -78,6 +78,19 @@ fail2ban for `sshd` and UFW allowing only 22/80/443. It also leaves the existing
 updater (every five minutes from the `ubuntu` crontab) in place. Full runbook and optional
 alert webhook/dead-man's-switch settings: [`deploy/README.md`](../deploy/README.md).
 
+## Edge and releases
+
+Caddy adds baseline security headers on every route (HSTS with `includeSubDomains`,
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
+`Permissions-Policy` and `Cross-Origin-Opener-Policy`) and removes the `Server` header; see
+[`deploy/Caddyfile`](../deploy/Caddyfile).
+
+Both deploy paths tag each new platform image twice: `qriosera-platform:v<package.json version>`
+for audit and version rollback, plus `qriosera-platform:latest`, while the previously serving
+image stays available as `qriosera-platform:previous`. Pass `-Tag` to `deploy.ps1` to override
+the version label. Rollback commands and pruning notes are in
+[`deploy/README.md`](../deploy/README.md#rollback).
+
 ## 3. Build
 
 The `Dockerfile` is a three-stage build (deps → `next build` → standalone runner). Build for the

@@ -24,7 +24,7 @@ The public hostname serves two things:
 | `/opt/qriosera-platform/bin/health-watch.sh` | Local and public health watchdog |
 | `/opt/qriosera-platform/backups/` | Gzipped daily backups (14 kept, mode `700`) |
 | `/opt/qriosera-platform/monitor.env` | Optional webhook / ping URLs for the watchdog (mode `600`) |
-| `/etc/caddy/Caddyfile` | One site block routing the two backends |
+| `/etc/caddy/Caddyfile` | One site block routing the two backends and setting security headers |
 | `/etc/systemd/system/qriosera-{backup,health}.{service,timer}` | Daily backup and two-minute health timers |
 | `/etc/ssh/sshd_config.d/10-qriosera-hardening.conf` | SSH hardening drop-in |
 | `/home/ubuntu/duckdns/duck.sh` | DuckDNS IP updater run from the `ubuntu` crontab |
@@ -42,8 +42,9 @@ the host — the platform runs from its image.
 
    This runs `docker build --platform linux/amd64`, saves the image, uploads it, loads it,
    installs the compose file, creates `.env` with a random `DEMO_RATE_SALT` if missing,
-   tags the image that was previously live as `qriosera-platform:previous` and starts the
-   container.
+   tags the image that was previously live as `qriosera-platform:previous`, tags the new
+   image as `qriosera-platform:v<package.json version>` (override with `-Tag`) and starts
+   the container.
 
 2. Install the Caddy site block (only needed once):
 
@@ -252,8 +253,17 @@ from the Windows workstation; both paths produce the same deployment.
 
 ## Rollback
 
-Each deploy first tags the image that is currently serving as `qriosera-platform:previous`, then
-loads the new image as `qriosera-platform:latest`. To roll back to it:
+Each deploy first tags the image that is currently serving as `qriosera-platform:previous`,
+then loads the new image as `qriosera-platform:latest`, and finally tags it with the release
+version, for example `qriosera-platform:v0.3.2` (`deploy.ps1 -Tag` overrides the label; the
+Deploy workflow reads it from `package.json`). List what is on the host with:
+
+```bash
+sudo docker images qriosera-platform
+```
+
+To roll back to the previous deploy, or to any version tag still on the host, replace
+`qriosera-platform:previous` below with that tag:
 
 ```bash
 cd /opt/qriosera-platform
@@ -265,9 +275,11 @@ sudo docker run -d --name qriosera-platform --restart unless-stopped --network h
   -v /opt/qriosera-platform/data:/data qriosera-platform:previous
 ```
 
-To roll back the routing only, restore `/etc/caddy/Caddyfile.bak` and reload Caddy; the model
-server is untouched by the platform deploy. To roll back host scripts, check out the previous
-commit and re-run `sudo bash deploy/host/provision.sh`.
+Version tags keep their images on disk until removed; delete old ones you no longer need with
+`sudo docker rmi qriosera-platform:v0.3.0`. To roll back the routing or headers, restore a
+Caddyfile backup (for example `/etc/caddy/Caddyfile.bak`) and reload Caddy; the model server is
+untouched by the platform deploy. To roll back host scripts, check out the previous commit and
+re-run `sudo bash deploy/host/provision.sh`.
 
 ## Operations
 
@@ -282,6 +294,13 @@ sudo ls -lh /opt/qriosera-platform/backups/
 Container logs use Docker's `json-file` driver capped at three 10 MB files, so a crash loop
 cannot fill the root disk. `provision.sh` writes the backup/watchdog scripts and units; the
 compose file is replaced on each deploy.
+
+Caddy sets `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone,
+geolocation, payment and USB disabled) and `Cross-Origin-Opener-Policy: same-origin` on every
+route, and removes the `Server` header. After editing `deploy/Caddyfile`, copy it to
+`/etc/caddy/Caddyfile`, run `sudo caddy validate --config /etc/caddy/Caddyfile` and reload Caddy.
+Check the headers with `curl -sI https://qriosera.duckdns.org/`.
 
 ## Troubleshooting
 

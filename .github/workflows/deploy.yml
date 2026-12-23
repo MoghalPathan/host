@@ -91,12 +91,17 @@ jobs:
           scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes deploy/.env.example "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform.env.example"
           scp -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes deploy/remote.sh "$DEPLOY_USER@$DEPLOY_HOST:/tmp/qriosera-platform-remote.sh"
 
+      - name: Resolve release tag
+        id: release
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Load image and restart platform
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_TAG: ${{ steps.release.outputs.tag }}
         run: |
-          ssh -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "bash /tmp/qriosera-platform-remote.sh"
+          ssh -4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "DEPLOY_TAG=$DEPLOY_TAG bash /tmp/qriosera-platform-remote.sh"
 
       - name: Remove local image archive
         if: always()

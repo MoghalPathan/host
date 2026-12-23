@@ -9,6 +9,18 @@
 qriosera.duckdns.org {
 	encode zstd gzip
 
+	# Baseline security headers on every route, both backends. HSTS covers this hostname and
+	# any future subdomains; the Server header is removed instead of advertised.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
 	@model path /generate /health
 	handle @model {
 		reverse_proxy 127.0.0.1:7860
