@@ -8,10 +8,11 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Client } from "@libsql/client";
-import { dbBatch, dbGet, dbRun, getDb, OFFICIAL_USER_ID } from "./db";
-import type { AuthUser } from "./dto";
-import { ApiError } from "./http";
+import { dbAll, dbBatch, dbGet, dbRun, getDb, OFFICIAL_USER_ID } from "./db";
+import type { AuthUser, SessionView } from "./dto";
+import { ApiError, newId } from "./http";
 import { maybeRunMaintenance } from "./maintenance";
+import { checkPasswordAttempts, clearPasswordFailures, recordPasswordFailure } from "./rate-limit";
 
 export const SESSION_COOKIE = "qs_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -55,19 +56,31 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
-export async function createSession(db: Client, userId: string): Promise<{ token: string; expiresAt: number }> {
+/** Keeps the stored User-Agent display label to one bounded line; never trusted for auth. */
+export function sanitizeUserAgent(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  return Array.from(clean).slice(0, 200).join("");
+}
+
+export async function createSession(
+  db: Client,
+  userId: string,
+  opts: { userAgent?: string | null } = {},
+): Promise<{ token: string; expiresAt: number; sessionId: string }> {
   const token = randomBytes(32).toString("base64url");
+  const sessionId = newId("ses");
   const now = Date.now();
   const expiresAt = now + SESSION_TTL_MS;
   // Opportunistically drop this user's expired sessions so the table stays small.
   await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?", [userId, now]).catch(() => {});
-  await dbRun(db, "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [
-    sha256Hex(token),
-    userId,
-    now,
-    expiresAt,
-  ]);
-  return { token, expiresAt };
+  await dbRun(
+    db,
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, session_id, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
+    [sha256Hex(token), userId, now, expiresAt, sessionId, sanitizeUserAgent(opts.userAgent)],
+  );
+  return { token, expiresAt, sessionId };
 }
 
 /** Cookies are marked Secure only when the request itself arrived over HTTPS. */
@@ -154,6 +167,57 @@ export async function destroySession(db: Client, tokenHash: string): Promise<voi
   await dbRun(db, "DELETE FROM sessions WHERE token_hash = ?", [tokenHash]);
 }
 
+/** Active (unexpired) sessions for the settings page, newest first, flagged against the caller's token. */
+export async function listUserSessions(db: Client, userId: string, currentTokenHash: string): Promise<SessionView[]> {
+  const rows = await dbAll<{
+    session_id: string;
+    created_at: number;
+    expires_at: number;
+    user_agent: string | null;
+    token_hash: string;
+  }>(
+    db,
+    `SELECT session_id, created_at, expires_at, user_agent, token_hash
+       FROM sessions
+      WHERE user_id = ? AND expires_at > ?
+      ORDER BY created_at DESC, session_id DESC`,
+    [userId, Date.now()],
+  );
+  return rows.map((row) => ({
+    id: row.session_id,
+    created_at: Number(row.created_at),
+    expires_at: Number(row.expires_at),
+    user_agent: row.user_agent ?? null,
+    current: row.token_hash === currentTokenHash,
+  }));
+}
+
+/**
+ * Revokes one session owned by `userId` by its public id. Reports whether the revoked
+ * session was the caller's own so the route can clear its cookie.
+ */
+export async function revokeUserSession(
+  db: Client,
+  userId: string,
+  sessionId: string,
+  currentTokenHash: string,
+): Promise<{ found: boolean; current: boolean }> {
+  const row = await dbGet<{ token_hash: string }>(
+    db,
+    "SELECT token_hash FROM sessions WHERE user_id = ? AND session_id = ? LIMIT 1",
+    [userId, sessionId],
+  );
+  if (!row) return { found: false, current: false };
+  await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND session_id = ?", [userId, sessionId]);
+  return { found: true, current: row.token_hash === currentTokenHash };
+}
+
+/** Signs out every session except the caller's. Returns how many were removed. */
+export async function revokeOtherSessions(db: Client, userId: string, currentTokenHash: string): Promise<number> {
+  const res = await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [userId, currentTokenHash]);
+  return Number(res.rowsAffected);
+}
+
 export async function requireSession(req: NextRequest): Promise<ActiveSession> {
   const session = await getSession(req);
   if (!session) {
@@ -236,6 +300,28 @@ export async function changeAccountPassword(
 }
 
 /**
+ * Re-verifies the signed-in account's password for sensitive settings changes (2FA setup,
+ * disable, recovery-code rotation), sharing the password-attempt failure budget.
+ */
+export async function verifyAccountPassword(
+  db: Client,
+  userId: string,
+  rawPassword: unknown,
+  opts: { param?: string; message?: string } = {},
+): Promise<void> {
+  await checkPasswordAttempts(db, userId);
+  const password = typeof rawPassword === "string" ? rawPassword : "";
+  const row = await dbGet<{ password_hash: string }>(db, "SELECT password_hash FROM users WHERE id = ? LIMIT 1", [userId]);
+  if (!row || !(await verifyPassword(password, row.password_hash))) {
+    await recordPasswordFailure(db, userId);
+    throw new ApiError(401, "authentication_error", "invalid_current_password", opts.message ?? "Password is incorrect.", {
+      param: opts.param ?? "password",
+    });
+  }
+  await clearPasswordFailures(db, userId);
+}
+
+/**
  * Permanently deletes the account after verifying the password. Removes the user's
  * keys, sessions, request logs and published showcase stories with it.
  */
@@ -257,8 +343,8 @@ export async function deleteAccount(db: Client, session: ActiveSession, rawPassw
   const userId = session.user.id;
   await dbBatch(db, [
     {
-      sql: "DELETE FROM rate_limit_events WHERE bucket IN (?, ?, ?)",
-      args: [`user_day:${userId}`, `pg_user_rpm:${userId}`, `pw_fail:${userId}`],
+      sql: "DELETE FROM rate_limit_events WHERE bucket IN (?, ?, ?, ?)",
+      args: [`user_day:${userId}`, `pg_user_rpm:${userId}`, `pw_fail:${userId}`, `totp_fail:${userId}`],
     },
     { sql: "DELETE FROM users WHERE id = ? AND id != ?", args: [userId, OFFICIAL_USER_ID] },
   ]);

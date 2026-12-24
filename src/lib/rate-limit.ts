@@ -51,6 +51,12 @@ export const AUTH_LIMITS = {
   loginFailuresPerEmail: { limit: 10, windowMs: 15 * MINUTE_MS },
   signupsPerIp: { limit: 5, windowMs: HOUR_MS },
   passwordFailuresPerUser: { limit: 5, windowMs: 15 * MINUTE_MS },
+  totpFailuresPerUser: { limit: 5, windowMs: 15 * MINUTE_MS },
+} as const;
+
+/** Abuse budgets for public showcase moderation hooks. */
+export const MODERATION_LIMITS = {
+  showcaseReportsPerIp: { limit: 10, windowMs: HOUR_MS },
 } as const;
 
 function sha256Hex(value: string): string {
@@ -381,4 +387,34 @@ export async function recordPasswordFailure(db: Client, userId: string): Promise
 
 export async function clearPasswordFailures(db: Client, userId: string): Promise<void> {
   await clearBucket(db, `pw_fail:${userId}`);
+}
+
+/** Call before verifying a second-factor code. Throws 429 when the account's TOTP budget is spent. */
+export async function checkTotpAttempts(db: Client, userId: string): Promise<void> {
+  maybeRunMaintenance(db);
+  const { limit, windowMs } = AUTH_LIMITS.totpFailuresPerUser;
+  await failureBudget(db, `totp_fail:${userId}`, limit, windowMs, (s) =>
+    `Too many incorrect verification codes. Try again in about ${minutes(s)} minutes.`,
+  );
+}
+
+export async function recordTotpFailure(db: Client, userId: string): Promise<void> {
+  await recordFailure(db, `totp_fail:${userId}`, AUTH_LIMITS.totpFailuresPerUser.windowMs);
+}
+
+export async function clearTotpFailures(db: Client, userId: string): Promise<void> {
+  await clearBucket(db, `totp_fail:${userId}`);
+}
+
+/** Reserves one showcase-report slot for this IP. Throws 429 when the hourly report budget is spent. */
+export async function consumeShowcaseReportQuota(db: Client, req: Request): Promise<RateResult> {
+  const { limit, windowMs } = MODERATION_LIMITS.showcaseReportsPerIp;
+  const reservation = await acquireRateLimit(db, {
+    bucket: `showcase_report:${clientIpHash(req, "showcase-report")}`,
+    limit,
+    windowMs,
+    code: "report_rate_limited",
+    message: (s) => `Too many reports from this address. Try again in about ${minutes(s)} minutes.`,
+  });
+  return reservation.result;
 }

@@ -21,11 +21,22 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Second login step for accounts with two-factor authentication enabled.
+  const [totpRequired, setTotpRequired] = useState(false);
+  const [code, setCode] = useState("");
 
   const isSignup = mode === "signup";
   const switchHref = `${isSignup ? "/login" : "/signup"}${
     nextPath !== "/dashboard" ? `?next=${encodeURIComponent(nextPath)}` : ""
   }`;
+
+  const eyebrow = isSignup ? "Create account" : totpRequired ? "Two-factor check" : "Welcome back";
+  const heading = isSignup ? "Start building with QrioSera-1." : totpRequired ? "Confirm it’s you." : "Sign in to your console.";
+  const subheading = isSignup
+    ? "Free during beta. Create API keys, run the model in the playground and watch your usage."
+    : totpRequired
+      ? `Enter the 6-digit code from your authenticator app for ${email.trim() || "your account"}, or use one of your recovery codes.`
+      : "Manage your API keys, usage and playground runs.";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,22 +57,38 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
       setError("Password must be at least 8 characters.");
       return;
     }
-    if (!isSignup && password.length === 0) {
+    if (!isSignup && !totpRequired && password.length === 0) {
       setError("Enter your password.");
+      return;
+    }
+    if (totpRequired && code.trim().length === 0) {
+      setError("Enter the 6-digit code from your authenticator app or a recovery code.");
       return;
     }
 
     setPending(true);
     try {
+      const payload = isSignup
+        ? { name: cleanName, email: cleanEmail, password }
+        : totpRequired
+          ? { email: cleanEmail, password, code: code.trim() }
+          : { email: cleanEmail, password };
       const res = await fetch(isSignup ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isSignup ? { name: cleanName, email: cleanEmail, password } : { email: cleanEmail, password }),
+        body: JSON.stringify(payload),
       });
-      const data = (await res.json().catch(() => null)) as ApiErrorBody | { user?: unknown } | null;
+      const data = (await res.json().catch(() => null)) as
+        | (ApiErrorBody & { two_factor_required?: boolean; user?: unknown })
+        | null;
       if (!res.ok) {
-        const body = data as ApiErrorBody | null;
-        setError(body?.error?.message || "Something went wrong. Please try again.");
+        setError(data?.error?.message || "Something went wrong. Please try again.");
+        setPending(false);
+        return;
+      }
+      if (!isSignup && data?.two_factor_required) {
+        setTotpRequired(true);
+        setCode("");
         setPending(false);
         return;
       }
@@ -78,15 +105,11 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
       {/* Form */}
       <div className="flex items-center justify-center">
         <div className="w-full max-w-[400px] animate-fade-up">
-          <p className="eyebrow">{isSignup ? "Create account" : "Welcome back"}</p>
+          <p className="eyebrow">{eyebrow}</p>
           <h1 className="mt-4 font-serif text-[40px] leading-[0.94] tracking-[0.01em] text-ink uppercase sm:text-[50px]">
-            {isSignup ? "Start building with QrioSera-1." : "Sign in to your console."}
+            {heading}
           </h1>
-          <p className="mt-3 text-[15px] leading-[1.65] text-muted">
-            {isSignup
-              ? "Free during beta. Create API keys, run the model in the playground and watch your usage."
-              : "Manage your API keys, usage and playground runs."}
-          </p>
+          <p className="mt-3 text-[15px] leading-[1.65] text-muted">{subheading}</p>
 
           <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
             {error ? (
@@ -99,101 +122,147 @@ export function AuthScreen({ mode, nextPath }: { mode: "login" | "signup"; nextP
               </div>
             ) : null}
 
-            {isSignup ? (
+            {totpRequired ? (
               <div>
-                <label htmlFor="auth-name" className="label">
-                  Name
+                <label htmlFor="auth-code" className="label">
+                  Verification code
                 </label>
                 <input
-                  id="auth-name"
-                  name="name"
+                  id="auth-code"
+                  name="code"
                   type="text"
-                  autoComplete="name"
+                  inputMode="text"
+                  autoComplete="one-time-code"
                   autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ada Lovelace"
-                  maxLength={60}
-                  className="input"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="123456 or recovery code"
+                  maxLength={24}
+                  className="input font-mono tracking-[0.08em]"
                   required
                 />
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+                  Lost your authenticator? Enter one of the recovery codes you saved when you turned on two-factor
+                  authentication.
+                </p>
               </div>
-            ) : null}
+            ) : (
+              <>
+                {isSignup ? (
+                  <div>
+                    <label htmlFor="auth-name" className="label">
+                      Name
+                    </label>
+                    <input
+                      id="auth-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      autoFocus
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Ada Lovelace"
+                      maxLength={60}
+                      className="input"
+                      required
+                    />
+                  </div>
+                ) : null}
 
-            <div>
-              <label htmlFor="auth-email" className="label">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                autoFocus={!isSignup}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                maxLength={254}
-                className="input"
-                required
-              />
-            </div>
+                <div>
+                  <label htmlFor="auth-email" className="label">
+                    Email
+                  </label>
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    autoFocus={!isSignup}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    maxLength={254}
+                    className="input"
+                    required
+                  />
+                </div>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="auth-password" className="label">
-                  Password
-                </label>
-                {isSignup ? <span className="mb-1.5 text-[11.5px] text-muted">8+ characters</span> : null}
-              </div>
-              <div className="relative">
-                <input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={isSignup ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isSignup ? "At least 8 characters" : "Your password"}
-                  maxLength={200}
-                  className="input pr-11"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted transition hover:bg-white/[0.06] hover:text-ink"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="auth-password" className="label">
+                      Password
+                    </label>
+                    {isSignup ? <span className="mb-1.5 text-[11.5px] text-muted">8+ characters</span> : null}
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={isSignup ? "new-password" : "current-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={isSignup ? "At least 8 characters" : "Your password"}
+                      maxLength={200}
+                      className="input pr-11"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted transition hover:bg-white/[0.06] hover:text-ink"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
 
             <button type="submit" disabled={pending} className="btn btn-accent h-12 w-full">
               {pending ? (
                 <>
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  {isSignup ? "Creating your account…" : "Signing in…"}
+                  {isSignup ? "Creating your account…" : totpRequired ? "Verifying…" : "Signing in…"}
                 </>
               ) : (
                 <>
-                  {isSignup ? "Create free account" : "Sign in"}
+                  {isSignup ? "Create free account" : totpRequired ? "Verify and sign in" : "Sign in"}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
             </button>
+
+            {totpRequired ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTotpRequired(false);
+                  setCode("");
+                  setPassword("");
+                  setError(null);
+                }}
+                disabled={pending}
+                className="block w-full cursor-pointer text-center text-[12.5px] text-muted underline decoration-white/20 underline-offset-4 transition hover:text-ink disabled:cursor-not-allowed"
+              >
+                Use a different account or password
+              </button>
+            ) : null}
           </form>
 
-          <p className="mt-6 text-center text-[13.5px] text-muted">
-            {isSignup ? "Already have an account? " : "New to QrioSera? "}
-            <Link
-              href={switchHref}
-              className="font-medium text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white"
-            >
-              {isSignup ? "Sign in" : "Create a free account"}
-            </Link>
-          </p>
+          {totpRequired ? null : (
+            <p className="mt-6 text-center text-[13.5px] text-muted">
+              {isSignup ? "Already have an account? " : "New to QrioSera? "}
+              <Link
+                href={switchHref}
+                className="font-medium text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white"
+              >
+                {isSignup ? "Sign in" : "Create a free account"}
+              </Link>
+            </p>
+          )}
 
           {isSignup ? (
             <p className="mt-4 text-center text-[12px] leading-relaxed text-muted-2">

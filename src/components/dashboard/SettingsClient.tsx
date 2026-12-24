@@ -1,22 +1,31 @@
 "use client";
 
-// Account settings: display name, password change and password-confirmed account deletion.
+// Account settings: display name, password change, two-factor authentication, active sessions
+// and password-confirmed account deletion.
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Check,
   CircleAlert,
   CircleCheck,
+  Copy,
   LoaderCircle,
   LockKeyhole,
+  LogOut,
+  MonitorSmartphone,
+  RefreshCw,
+  ShieldCheck,
+  ShieldOff,
   Trash2,
   TriangleAlert,
   UserRound,
   X,
 } from "lucide-react";
-import type { ApiErrorBody, AuthUser } from "@/lib/dto";
-import { cx, formatDate } from "@/lib/format";
+import type { ApiErrorBody, AuthUser, SessionView, TwoFactorStatus } from "@/lib/dto";
+import { cx, formatDate, formatDateTime } from "@/lib/format";
 
 function errorOf(data: unknown, fallback: string): string {
   const body = data as ApiErrorBody | null;
@@ -28,7 +37,50 @@ function errorCodeOf(data: unknown): string | null {
   return body?.error?.code ?? null;
 }
 
-export function SettingsClient({ user }: { user: AuthUser }) {
+/** Friendly label for the stored User-Agent; the raw string stays available in a tooltip. */
+function describeUserAgent(ua: string | null): string {
+  if (!ua) return "Unknown device";
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : /curl\//i.test(ua)
+            ? "curl"
+            : null;
+  const os = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad|iPod/.test(ua)
+      ? "iOS"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  const label = [browser, os].filter(Boolean).join(" · ");
+  return label || ua.slice(0, 64);
+}
+
+interface TotpSetupData {
+  secret: string;
+  otpauth_uri: string;
+  qr_data_url: string;
+}
+
+export function SettingsClient({
+  user,
+  initialSessions,
+  initialTwoFactor,
+}: {
+  user: AuthUser;
+  initialSessions: SessionView[];
+  initialTwoFactor: TwoFactorStatus;
+}) {
   const router = useRouter();
 
   // Profile
@@ -44,6 +96,24 @@ export function SettingsClient({ user }: { user: AuthUser }) {
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
+
+  // Two-factor authentication
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(initialTwoFactor.enabled);
+  const [recoveryRemaining, setRecoveryRemaining] = useState(initialTwoFactor.recovery_codes_remaining);
+  const [twoFactorPassword, setTwoFactorPassword] = useState("");
+  const [twoFactorBusy, setTwoFactorBusy] = useState<"setup" | "confirm" | "disable" | "codes" | null>(null);
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+  const [twoFactorNotice, setTwoFactorNotice] = useState<string | null>(null);
+  const [setup, setSetup] = useState<TotpSetupData | null>(null);
+  const [confirmCode, setConfirmCode] = useState("");
+  const [revealedCodes, setRevealedCodes] = useState<string[] | null>(null);
+  const [codesCopied, setCodesCopied] = useState(false);
+
+  // Active sessions
+  const [sessions, setSessions] = useState<SessionView[]>(initialSessions);
+  const [sessionBusy, setSessionBusy] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   // Delete account
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -155,6 +225,230 @@ export function SettingsClient({ user }: { user: AuthUser }) {
     } catch {
       setPasswordError("Couldn’t reach the server. Check your connection and try again.");
       setSavingPassword(false);
+    }
+  }
+
+  async function startTwoFactor(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (twoFactorBusy) return;
+    setTwoFactorError(null);
+    setTwoFactorNotice(null);
+    setRevealedCodes(null);
+    if (twoFactorPassword.length === 0) {
+      setTwoFactorError("Enter your password to continue.");
+      return;
+    }
+    setTwoFactorBusy("setup");
+    try {
+      const res = await fetch("/api/account/2fa/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: twoFactorPassword }),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const code = errorCodeOf(data);
+        setTwoFactorError(
+          code === "invalid_current_password"
+            ? "Current password is incorrect."
+            : errorOf(data, `Could not start two-factor setup (HTTP ${res.status}).`),
+        );
+        setTwoFactorBusy(null);
+        return;
+      }
+      const next = data as TotpSetupData | null;
+      if (!next?.qr_data_url || !next.secret) {
+        setTwoFactorError("The server returned an unexpected setup response. Try again.");
+        setTwoFactorBusy(null);
+        return;
+      }
+      setSetup(next);
+      setConfirmCode("");
+      setTwoFactorPassword("");
+      setTwoFactorBusy(null);
+    } catch {
+      setTwoFactorError("Couldn’t reach the server. Check your connection and try again.");
+      setTwoFactorBusy(null);
+    }
+  }
+
+  async function confirmTwoFactor(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (twoFactorBusy) return;
+    setTwoFactorError(null);
+    setTwoFactorNotice(null);
+    const clean = confirmCode.trim();
+    if (!/^\d{6}$/.test(clean.replace(/[\s-]/g, ""))) {
+      setTwoFactorError("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+    setTwoFactorBusy("confirm");
+    try {
+      const res = await fetch("/api/account/2fa/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean }),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setTwoFactorError(errorOf(data, `Could not confirm the code (HTTP ${res.status}).`));
+        setTwoFactorBusy(null);
+        return;
+      }
+      const codes = (data as { recovery_codes?: string[] } | null)?.recovery_codes ?? [];
+      setTwoFactorEnabled(true);
+      setRecoveryRemaining(codes.length);
+      setRevealedCodes(codes);
+      setSetup(null);
+      setConfirmCode("");
+      setCodesCopied(false);
+      setTwoFactorNotice("Two-factor authentication is on. Save your recovery codes — they are shown only once.");
+      setTwoFactorBusy(null);
+    } catch {
+      setTwoFactorError("Couldn’t reach the server. Check your connection and try again.");
+      setTwoFactorBusy(null);
+    }
+  }
+
+  async function disableTwoFactor() {
+    if (twoFactorBusy) return;
+    setTwoFactorError(null);
+    setTwoFactorNotice(null);
+    if (twoFactorPassword.length === 0) {
+      setTwoFactorError("Enter your password to turn off two-factor authentication.");
+      return;
+    }
+    setTwoFactorBusy("disable");
+    try {
+      const res = await fetch("/api/account/2fa/disable", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: twoFactorPassword }),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const code = errorCodeOf(data);
+        setTwoFactorError(
+          code === "invalid_current_password"
+            ? "Current password is incorrect."
+            : errorOf(data, `Could not turn off two-factor authentication (HTTP ${res.status}).`),
+        );
+        setTwoFactorBusy(null);
+        return;
+      }
+      setTwoFactorEnabled(false);
+      setRecoveryRemaining(0);
+      setRevealedCodes(null);
+      setSetup(null);
+      setTwoFactorPassword("");
+      setCodesCopied(false);
+      setTwoFactorNotice("Two-factor authentication is off. Sign-in codes are no longer required.");
+      setTwoFactorBusy(null);
+    } catch {
+      setTwoFactorError("Couldn’t reach the server. Check your connection and try again.");
+      setTwoFactorBusy(null);
+    }
+  }
+
+  async function regenerateRecoveryCodes() {
+    if (twoFactorBusy) return;
+    setTwoFactorError(null);
+    setTwoFactorNotice(null);
+    if (twoFactorPassword.length === 0) {
+      setTwoFactorError("Enter your password to generate new recovery codes.");
+      return;
+    }
+    setTwoFactorBusy("codes");
+    try {
+      const res = await fetch("/api/account/2fa/recovery-codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: twoFactorPassword }),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const code = errorCodeOf(data);
+        setTwoFactorError(
+          code === "invalid_current_password"
+            ? "Current password is incorrect."
+            : errorOf(data, `Could not generate recovery codes (HTTP ${res.status}).`),
+        );
+        setTwoFactorBusy(null);
+        return;
+      }
+      const codes = (data as { recovery_codes?: string[] } | null)?.recovery_codes ?? [];
+      setRevealedCodes(codes);
+      setRecoveryRemaining(codes.length);
+      setTwoFactorPassword("");
+      setCodesCopied(false);
+      setTwoFactorNotice("New recovery codes generated. Your previous codes no longer work.");
+      setTwoFactorBusy(null);
+    } catch {
+      setTwoFactorError("Couldn’t reach the server. Check your connection and try again.");
+      setTwoFactorBusy(null);
+    }
+  }
+
+  async function copyRecoveryCodes() {
+    if (!revealedCodes) return;
+    try {
+      await navigator.clipboard.writeText(revealedCodes.join("\n"));
+      setCodesCopied(true);
+    } catch {
+      setTwoFactorError("Couldn’t copy automatically. Select the codes and copy them manually.");
+    }
+  }
+
+  async function revokeSession(target: SessionView) {
+    if (sessionBusy) return;
+    setSessionError(null);
+    setSessionNotice(null);
+    setSessionBusy(target.id);
+    try {
+      const res = await fetch(`/api/account/sessions/${encodeURIComponent(target.id)}`, { method: "DELETE" });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok && res.status !== 404) {
+        setSessionError(errorOf(data, `Could not sign out that session (HTTP ${res.status}).`));
+        setSessionBusy(null);
+        return;
+      }
+      const wasCurrent = target.current || (data as { current?: boolean } | null)?.current === true;
+      if (wasCurrent) {
+        router.replace("/login");
+        router.refresh();
+        return;
+      }
+      setSessions((prev) => prev.filter((s) => s.id !== target.id));
+      setSessionNotice("Session signed out.");
+      setSessionBusy(null);
+    } catch {
+      setSessionError("Couldn’t reach the server. Check your connection and try again.");
+      setSessionBusy(null);
+    }
+  }
+
+  async function revokeOtherSessions() {
+    if (sessionBusy) return;
+    setSessionError(null);
+    setSessionNotice(null);
+    setSessionBusy("others");
+    try {
+      const res = await fetch("/api/account/sessions/revoke-others", { method: "POST" });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setSessionError(errorOf(data, `Could not sign out other sessions (HTTP ${res.status}).`));
+        setSessionBusy(null);
+        return;
+      }
+      const revoked = Number((data as { revoked?: number } | null)?.revoked ?? 0);
+      setSessions((prev) => prev.filter((s) => s.current));
+      setSessionNotice(
+        revoked === 0 ? "No other sessions were active." : `Signed out ${revoked} other session${revoked === 1 ? "" : "s"}.`,
+      );
+      setSessionBusy(null);
+    } catch {
+      setSessionError("Couldn’t reach the server. Check your connection and try again.");
+      setSessionBusy(null);
     }
   }
 
@@ -380,6 +674,374 @@ export function SettingsClient({ user }: { user: AuthUser }) {
             </button>
           </div>
         </form>
+      </section>
+
+      {/* Two-factor authentication */}
+      <section className="card overflow-hidden">
+        <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
+          <ShieldCheck className="h-4 w-4 text-muted" aria-hidden="true" />
+          <div>
+            <h2 className="font-display text-[22px] leading-none font-semibold tracking-[0.02em] text-ink uppercase">
+              Two-factor authentication
+            </h2>
+            <p className="mt-1 text-[12px] text-muted">
+              Require a 6-digit code from an authenticator app, or a one-time recovery code, when signing in.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
+          {twoFactorNotice ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-[2px] border border-good/25 bg-good-soft px-3.5 py-3 text-[13px] leading-relaxed text-good"
+            >
+              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{twoFactorNotice}</span>
+            </div>
+          ) : null}
+          {twoFactorError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-[2px] border border-bad/25 bg-bad-soft px-3.5 py-3 text-[13px] leading-relaxed text-bad"
+            >
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{twoFactorError}</span>
+            </div>
+          ) : null}
+
+          {revealedCodes ? (
+            <div className="rounded-[2px] border border-good/30 bg-good-soft/50 p-4">
+              <p className="font-mono text-[10.5px] tracking-[0.18em] text-good uppercase">Recovery codes · shown once</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+                Store these somewhere safe and offline. Each code signs in once if you lose access to your authenticator
+                app.
+              </p>
+              <ul className="mt-4 grid grid-cols-2 gap-2 font-mono text-[13px] text-ink sm:grid-cols-3">
+                {revealedCodes.map((item) => (
+                  <li
+                    key={item}
+                    className="rounded-[2px] border border-line bg-panel px-2.5 py-2 text-center tracking-[0.08em]"
+                  >
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={copyRecoveryCodes}
+                  className="btn btn-outline h-9 px-3.5 text-[12.5px]"
+                >
+                  {codesCopied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy codes
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRevealedCodes(null);
+                    setCodesCopied(false);
+                  }}
+                  className="btn btn-outline h-9 px-3.5 text-[12.5px]"
+                >
+                  I’ve saved these codes
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {!twoFactorEnabled ? (
+            !setup ? (
+              <form onSubmit={startTwoFactor} className="space-y-4" noValidate>
+                <p className="max-w-2xl text-[13px] leading-relaxed text-ink-soft">
+                  Two-factor authentication is <span className="font-medium text-ink">off</span>. Confirm your password
+                  to generate a secret and QR code for an authenticator app such as Google Authenticator, 1Password or
+                  Aegis.
+                </p>
+                <div className="max-w-md">
+                  <label htmlFor="settings-2fa-setup-password" className="label">
+                    Current password
+                  </label>
+                  <input
+                    id="settings-2fa-setup-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={twoFactorPassword}
+                    onChange={(e) => setTwoFactorPassword(e.target.value)}
+                    disabled={twoFactorBusy !== null}
+                    className="input"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button type="submit" disabled={twoFactorBusy !== null} className="btn btn-accent h-10 px-5">
+                    {twoFactorBusy === "setup" ? (
+                      <>
+                        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Preparing…
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                        Set up authenticator
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={confirmTwoFactor} className="space-y-5" noValidate>
+                <p className="text-[13px] leading-relaxed text-ink-soft">
+                  Scan this QR code with your authenticator app, or enter the setup key manually. Then enter the 6-digit
+                  code the app shows to finish.
+                </p>
+                <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+                  <div className="shrink-0 self-start rounded-[2px] border border-line bg-white p-2.5">
+                    <Image
+                      src={setup.qr_data_url}
+                      alt="QR code for your authenticator app"
+                      width={208}
+                      height={208}
+                      unoptimized
+                      className="h-[208px] w-[208px]"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-4">
+                    <div>
+                      <p className="label">Setup key</p>
+                      <div className="flex items-center gap-2">
+                        <code className="block min-w-0 flex-1 rounded-[2px] border border-line bg-night px-3 py-2.5 font-mono text-[12.5px] tracking-[0.08em] break-all whitespace-normal text-ink">
+                          {setup.secret}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(setup.secret).catch(() => {});
+                          }}
+                          aria-label="Copy setup key"
+                          className="btn btn-outline h-10 w-10 shrink-0 p-0"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="max-w-xs">
+                      <label htmlFor="settings-2fa-code" className="label">
+                        6-digit code
+                      </label>
+                      <input
+                        id="settings-2fa-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={confirmCode}
+                        onChange={(e) => setConfirmCode(e.target.value)}
+                        placeholder="123456"
+                        maxLength={12}
+                        disabled={twoFactorBusy !== null}
+                        className="input font-mono tracking-[0.12em]"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSetup(null);
+                      setConfirmCode("");
+                      setTwoFactorError(null);
+                    }}
+                    disabled={twoFactorBusy !== null}
+                    className="btn btn-outline h-10 px-4"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={twoFactorBusy !== null} className="btn btn-accent h-10 px-5">
+                    {twoFactorBusy === "confirm" ? (
+                      <>
+                        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Verifying…
+                      </>
+                    ) : (
+                      "Verify and enable"
+                    )}
+                  </button>
+                </div>
+              </form>
+            )
+          ) : (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] leading-relaxed text-ink-soft">
+                <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-good/30 bg-good-soft px-2.5 py-1 font-mono text-[10.5px] tracking-[0.14em] text-good uppercase">
+                  <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  Enabled
+                </span>
+                <span>
+                  {recoveryRemaining} recovery code{recoveryRemaining === 1 ? "" : "s"} remaining. Signing in requires a
+                  code from your authenticator app or a recovery code.
+                </span>
+              </div>
+              <div className="max-w-md">
+                <label htmlFor="settings-2fa-manage-password" className="label">
+                  Current password
+                </label>
+                <input
+                  id="settings-2fa-manage-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={twoFactorPassword}
+                  onChange={(e) => setTwoFactorPassword(e.target.value)}
+                  disabled={twoFactorBusy !== null}
+                  className="input"
+                />
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+                  Required to regenerate recovery codes or turn two-factor authentication off.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={regenerateRecoveryCodes}
+                  disabled={twoFactorBusy !== null}
+                  className="btn btn-outline h-10 px-4"
+                >
+                  {twoFactorBusy === "codes" ? (
+                    <>
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Generating…
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Regenerate recovery codes
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={disableTwoFactor}
+                  disabled={twoFactorBusy !== null}
+                  className="btn btn-danger h-10 px-4"
+                >
+                  {twoFactorBusy === "disable" ? (
+                    <>
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Turning off…
+                    </>
+                  ) : (
+                    <>
+                      <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      Turn off two-factor
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Active sessions */}
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <MonitorSmartphone className="h-4 w-4 text-muted" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-[22px] leading-none font-semibold tracking-[0.02em] text-ink uppercase">
+                Active sessions
+              </h2>
+              <p className="mt-1 text-[12px] text-muted">Browsers and devices currently signed in to this account.</p>
+            </div>
+          </div>
+          {sessions.some((s) => !s.current) ? (
+            <button
+              type="button"
+              onClick={revokeOtherSessions}
+              disabled={sessionBusy !== null}
+              className="btn btn-outline h-9 shrink-0 px-3.5 text-[12.5px]"
+            >
+              {sessionBusy === "others" ? (
+                <>
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  Signing out…
+                </>
+              ) : (
+                "Sign out other sessions"
+              )}
+            </button>
+          ) : null}
+        </div>
+
+        <div className="space-y-4 px-5 py-5 sm:px-6 sm:py-6">
+          {sessionNotice ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-[2px] border border-good/25 bg-good-soft px-3.5 py-3 text-[13px] leading-relaxed text-good"
+            >
+              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{sessionNotice}</span>
+            </div>
+          ) : null}
+          {sessionError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-[2px] border border-bad/25 bg-bad-soft px-3.5 py-3 text-[13px] leading-relaxed text-bad"
+            >
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{sessionError}</span>
+            </div>
+          ) : null}
+
+          {sessions.length === 0 ? (
+            <p className="text-[13px] text-muted">No active sessions found. Refresh the page.</p>
+          ) : (
+            <ul className="divide-y divide-line overflow-hidden rounded-[2px] border border-line">
+              {sessions.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 bg-panel px-3.5 py-3">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-ink">
+                      <span className="truncate">{describeUserAgent(item.user_agent)}</span>
+                      {item.current ? (
+                        <span className="rounded-[2px] border border-accent/30 bg-accent-soft px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.14em] text-accent-deep uppercase">
+                          This device
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-1 font-mono text-[10.5px] text-muted" title={item.user_agent ?? undefined}>
+                      Signed in {formatDateTime(item.created_at)} · Expires {formatDate(item.expires_at)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => revokeSession(item)}
+                    disabled={sessionBusy !== null}
+                    className="btn btn-outline h-8 shrink-0 px-3 text-[12px]"
+                  >
+                    {sessionBusy === item.id ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Sign out
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[11.5px] leading-relaxed text-muted">
+            Changing your password signs out every other session automatically. Sessions also expire on their own after
+            30 days.
+          </p>
+        </div>
       </section>
 
       {/* Danger zone */}

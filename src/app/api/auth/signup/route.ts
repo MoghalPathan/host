@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       throw err;
     }
 
-    const { token } = await createSession(db, id);
+    const { token } = await createSession(db, id, { userAgent: req.headers.get("user-agent") });
     const user: AuthUser = { id, email: input.email, name: input.name, created_at: now };
     const res = jsonOk({ user }, { status: 201 });
     applySessionCookie(res, token, isSecureRequest(req));

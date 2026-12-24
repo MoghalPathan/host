@@ -31,6 +31,7 @@ interface ShowcaseRow {
   prompt_tokens: number;
   completion_tokens: number;
   created_at: number;
+  hidden_at: number | null;
 }
 
 function toItem(row: ShowcaseRow, viewerId: string | null): ShowcaseItem {
@@ -51,20 +52,25 @@ function toItem(row: ShowcaseRow, viewerId: string | null): ShowcaseItem {
     created_at: Number(row.created_at),
     mine: Boolean(viewerId && viewerId === row.user_id),
     official: row.user_id === SHOWCASE_OFFICIAL_USER_ID,
+    hidden: row.hidden_at !== null && row.hidden_at !== undefined,
   };
 }
 
-/** Public gallery, newest first. `viewerId` is optional and only used to flag the viewer's own items. */
+/**
+ * Public gallery, newest first. Hidden stories are omitted for everyone except their owner,
+ * who still sees them flagged so the removal is transparent. `viewerId` also flags own items.
+ */
 export async function listShowcase(db: Client, viewerId: string | null = null, limitInput = 60): Promise<ShowcaseItem[]> {
   const limit = Math.min(Math.max(Math.floor(limitInput) || 60, 1), MAX_LIMIT);
   const rows = await dbAll<ShowcaseRow>(
     db,
     `SELECT id, user_id, author_name, title, prompt, continuation,
-            max_new_tokens, temperature, top_k, prompt_tokens, completion_tokens, created_at
+            max_new_tokens, temperature, top_k, prompt_tokens, completion_tokens, created_at, hidden_at
        FROM showcase
+      WHERE hidden_at IS NULL OR user_id = ?
       ORDER BY created_at DESC, id DESC
       LIMIT ?`,
-    [limit],
+    [viewerId, limit],
   );
   return rows.map((row) => toItem(row, viewerId));
 }
@@ -179,6 +185,7 @@ export async function createShowcaseItem(db: Client, user: AuthUser, body: unkno
     created_at: now,
     mine: true,
     official: false,
+    hidden: false,
   };
 }
 
@@ -191,6 +198,194 @@ export async function deleteShowcaseItem(db: Client, userId: string, id: string)
   if (!existing) return false;
   const res = await dbRun(db, "DELETE FROM showcase WHERE id = ? AND user_id = ?", [id, userId]);
   return res.rowsAffected > 0;
+}
+
+/* ───────────────────────────── moderation hooks ───────────────────────────── */
+
+export const SHOWCASE_REPORT_MAX_REASON_CHARS = 300;
+export const SHOWCASE_HIDDEN_REASON_MAX_CHARS = 200;
+export const SHOWCASE_DEFAULT_HIDDEN_REASON = "Hidden by moderator review.";
+
+export interface ShowcaseReportResult {
+  reported: true;
+  already_reported: boolean;
+  open_reports: number;
+}
+
+async function openReportCount(db: Client, showcaseId: string): Promise<number> {
+  const row = await dbGet<{ c: number }>(
+    db,
+    "SELECT COUNT(*) AS c FROM showcase_reports WHERE showcase_id = ? AND resolved_at IS NULL",
+    [showcaseId],
+  );
+  return Number(row?.c ?? 0);
+}
+
+function normalizeReportReason(rawReason: unknown): string {
+  const reason = typeof rawReason === "string" ? rawReason.replace(/\s+/g, " ").trim() : "";
+  if (reason.length === 0) {
+    throw new ApiError(400, "invalid_request_error", "invalid_report_reason", "Tell us briefly what is wrong with this story.", {
+      param: "reason",
+    });
+  }
+  if (Array.from(reason).length > SHOWCASE_REPORT_MAX_REASON_CHARS) {
+    throw new ApiError(
+      400,
+      "invalid_request_error",
+      "invalid_report_reason",
+      `Keep the report to ${SHOWCASE_REPORT_MAX_REASON_CHARS} characters or fewer.`,
+      { param: "reason" },
+    );
+  }
+  return reason;
+}
+
+/**
+ * Flags a community story for moderator review. Reports from the same reporter on the same
+ * open story are de-duplicated; official starter stories and already-hidden stories are rejected.
+ */
+export async function reportShowcaseItem(
+  db: Client,
+  reporterHash: string,
+  id: string,
+  rawReason: unknown,
+  now = Date.now(),
+): Promise<ShowcaseReportResult> {
+  const reason = normalizeReportReason(rawReason);
+  const target = await dbGet<{ id: string; user_id: string; hidden_at: number | null }>(
+    db,
+    "SELECT id, user_id, hidden_at FROM showcase WHERE id = ? LIMIT 1",
+    [id],
+  );
+  if (!target) {
+    throw new ApiError(404, "invalid_request_error", "showcase_not_found", "Showcase story not found.");
+  }
+  if (target.user_id === SHOWCASE_OFFICIAL_USER_ID) {
+    throw new ApiError(
+      400,
+      "invalid_request_error",
+      "cannot_report_official",
+      "Official starter stories are maintained by QrioSera and can’t be reported.",
+    );
+  }
+  if (target.hidden_at !== null && target.hidden_at !== undefined) {
+    throw new ApiError(
+      400,
+      "invalid_request_error",
+      "showcase_hidden",
+      "This story is already hidden from the public gallery.",
+    );
+  }
+  const existing = await dbGet<{ id: string }>(
+    db,
+    `SELECT id FROM showcase_reports
+      WHERE showcase_id = ? AND reporter_hash = ? AND resolved_at IS NULL
+      LIMIT 1`,
+    [id, reporterHash],
+  );
+  if (existing) {
+    return { reported: true, already_reported: true, open_reports: await openReportCount(db, id) };
+  }
+  await dbRun(
+    db,
+    `INSERT INTO showcase_reports (id, showcase_id, reporter_hash, reason, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [newId("rep"), id, reporterHash.slice(0, 128), reason, now],
+  );
+  return { reported: true, already_reported: false, open_reports: await openReportCount(db, id) };
+}
+
+export type ShowcaseModerationAction = "hide" | "unhide" | "dismiss_reports";
+
+export interface ShowcaseModerationResult {
+  id: string;
+  hidden: boolean;
+  hidden_at: number | null;
+  hidden_reason: string | null;
+  open_reports: number;
+  resolved_reports: number;
+}
+
+/**
+ * Operator moderation hook: hide a story from the public gallery, restore it, or dismiss its
+ * open reports. Hiding resolves open reports as `hidden`; official starter stories stay public.
+ */
+export async function moderateShowcaseItem(
+  db: Client,
+  id: string,
+  action: ShowcaseModerationAction,
+  rawReason?: unknown,
+  now = Date.now(),
+): Promise<ShowcaseModerationResult> {
+  const target = await dbGet<{ id: string; user_id: string }>(
+    db,
+    "SELECT id, user_id FROM showcase WHERE id = ? LIMIT 1",
+    [id],
+  );
+  if (!target) {
+    throw new ApiError(404, "invalid_request_error", "showcase_not_found", "Showcase story not found.");
+  }
+  if (action === "hide") {
+    if (target.user_id === SHOWCASE_OFFICIAL_USER_ID) {
+      throw new ApiError(
+        400,
+        "invalid_request_error",
+        "protected_account",
+        "Official starter stories cannot be hidden.",
+      );
+    }
+    const raw = typeof rawReason === "string" ? rawReason.replace(/\s+/g, " ").trim() : "";
+    if (Array.from(raw).length > SHOWCASE_HIDDEN_REASON_MAX_CHARS) {
+      throw new ApiError(
+        400,
+        "invalid_request_error",
+        "invalid_reason",
+        `Keep the moderator note to ${SHOWCASE_HIDDEN_REASON_MAX_CHARS} characters or fewer.`,
+        { param: "reason" },
+      );
+    }
+    const reason = raw || SHOWCASE_DEFAULT_HIDDEN_REASON;
+    await dbRun(db, "UPDATE showcase SET hidden_at = COALESCE(hidden_at, ?), hidden_reason = ? WHERE id = ?", [
+      now,
+      reason,
+      id,
+    ]);
+    const resolved = await dbRun(
+      db,
+      "UPDATE showcase_reports SET resolved_at = ?, resolution = 'hidden' WHERE showcase_id = ? AND resolved_at IS NULL",
+      [now, id],
+    );
+    return describeModeration(db, id, Number(resolved.rowsAffected));
+  }
+  if (action === "unhide") {
+    await dbRun(db, "UPDATE showcase SET hidden_at = NULL, hidden_reason = NULL WHERE id = ?", [id]);
+    return describeModeration(db, id, 0);
+  }
+  if (action === "dismiss_reports") {
+    const resolved = await dbRun(
+      db,
+      "UPDATE showcase_reports SET resolved_at = ?, resolution = 'dismissed' WHERE showcase_id = ? AND resolved_at IS NULL",
+      [now, id],
+    );
+    return describeModeration(db, id, Number(resolved.rowsAffected));
+  }
+  throw new ApiError(400, "invalid_request_error", "invalid_action", "Action must be “hide”, “unhide” or “dismiss_reports”.");
+}
+
+async function describeModeration(db: Client, id: string, resolvedReports: number): Promise<ShowcaseModerationResult> {
+  const row = await dbGet<{ hidden_at: number | null; hidden_reason: string | null }>(
+    db,
+    "SELECT hidden_at, hidden_reason FROM showcase WHERE id = ? LIMIT 1",
+    [id],
+  );
+  return {
+    id,
+    hidden: row?.hidden_at !== null && row?.hidden_at !== undefined,
+    hidden_at: row?.hidden_at === null || row?.hidden_at === undefined ? null : Number(row.hidden_at),
+    hidden_reason: row?.hidden_reason ?? null,
+    open_reports: await openReportCount(db, id),
+    resolved_reports: resolvedReports,
+  };
 }
 
 export const SHOWCASE_MODEL = MODEL.id;

@@ -10,6 +10,22 @@ export interface AuthUser {
   created_at: number;
 }
 
+export interface SessionView {
+  /** Public, non-secret session id used to revoke the session from Settings. */
+  id: string;
+  created_at: number;
+  expires_at: number;
+  /** Display-only User-Agent captured when the session was created. */
+  user_agent: string | null;
+  /** True for the session that made the request. */
+  current: boolean;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recovery_codes_remaining: number;
+}
+
 export interface ApiKeyView {
   id: string;
   name: string;
@@ -167,6 +183,8 @@ export interface ShowcaseItem {
   mine: boolean;
   /** True for project-maintained starter examples (`user_id = "official"`). */
   official: boolean;
+  /** True when moderation has hidden this story from the public gallery (visible to its owner only). */
+  hidden: boolean;
 }
 
 export interface TokenizeResponse {

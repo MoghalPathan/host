@@ -10,7 +10,15 @@ import {
 import { dbGet, getDb } from "@/lib/db";
 import type { AuthUser } from "@/lib/dto";
 import { ApiError, jsonError, jsonOk, readJsonBody, toApiError } from "@/lib/http";
-import { checkLoginAllowed, clearLoginFailures, recordLoginFailure } from "@/lib/rate-limit";
+import {
+  checkLoginAllowed,
+  checkTotpAttempts,
+  clearLoginFailures,
+  clearTotpFailures,
+  recordLoginFailure,
+  recordTotpFailure,
+} from "@/lib/rate-limit";
+import { isTwoFactorEnabled, verifySecondFactor } from "@/lib/two-factor";
 
 // A dummy hash so unknown emails take the same scrypt time as known ones.
 let dummyHash: Promise<string> | null = null;
@@ -52,7 +60,29 @@ export async function POST(req: NextRequest) {
     }
     await clearLoginFailures(db, email);
 
-    const { token } = await createSession(db, row.id);
+    // Password is proven. Accounts with 2FA enabled need a TOTP or recovery code before a
+    // session is created; the first round-trip asks for one without minting a cookie.
+    if (await isTwoFactorEnabled(db, row.id)) {
+      const rawCode = typeof raw.code === "string" ? raw.code.trim() : "";
+      if (!rawCode) {
+        return jsonOk({ two_factor_required: true });
+      }
+      await checkTotpAttempts(db, row.id);
+      const second = await verifySecondFactor(db, row.id, rawCode);
+      if (!second.ok) {
+        await recordTotpFailure(db, row.id);
+        throw new ApiError(
+          401,
+          "authentication_error",
+          "invalid_verification_code",
+          "That verification code or recovery code isn’t valid.",
+          { param: "code" },
+        );
+      }
+      await clearTotpFailures(db, row.id);
+    }
+
+    const { token } = await createSession(db, row.id, { userAgent: req.headers.get("user-agent") });
     const user: AuthUser = {
       id: row.id,
       email: row.email,
