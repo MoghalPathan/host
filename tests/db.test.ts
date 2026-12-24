@@ -1,4 +1,5 @@
-// Schema v2: fresh database guarantees, legacy v1 → v2 migration and referential actions.
+// Schema v3: fresh database guarantees, legacy v1 → v3 migration, incremental v2 → v3
+// migration and referential actions.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,6 +15,9 @@ import {
   OFFICIAL_USER_EMAIL,
   OFFICIAL_USER_ID,
   OFFICIAL_USER_NAME,
+  SCHEMA_MIGRATION_V2,
+  SCHEMA_MIGRATION_V3,
+  SCHEMA_V2_STATEMENTS,
   SCHEMA_VERSION,
 } from "../src/lib/db";
 import { LIMITS } from "../src/lib/model-info";
@@ -61,19 +65,39 @@ async function legacyDb(): Promise<{ db: Client; cleanup: () => void }> {
   return ctx;
 }
 
-describe("fresh schema v2", () => {
+describe("fresh schema v3", () => {
   it("records the schema version, seeds reference rows and enables foreign keys", async () => {
     const ctx = await createTestDb();
     try {
-      const migration = await dbGet<{ version: number; name: string }>(
+      const migrations = await dbAll<{ version: number; name: string }>(
         ctx.db,
-        "SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 1",
+        "SELECT version, name FROM schema_migrations ORDER BY version",
       );
-      assert.equal(migration?.version, SCHEMA_VERSION);
-      assert.equal(migration?.name, "normalized_schema");
+      assert.deepEqual(migrations, [
+        { version: 2, name: SCHEMA_MIGRATION_V2 },
+        { version: SCHEMA_VERSION, name: SCHEMA_MIGRATION_V3 },
+      ]);
 
       const sources = await dbAll<{ id: string }>(ctx.db, "SELECT id FROM log_sources ORDER BY id");
       assert.deepEqual(sources.map((s) => s.id), ["api", "demo", "playground"]);
+
+      const tables = new Set(
+        (await dbAll<{ name: string }>(ctx.db, "SELECT name FROM sqlite_master WHERE type = 'table'")).map((t) => t.name),
+      );
+      assert.ok(tables.has("user_recovery_codes"));
+      assert.ok(tables.has("showcase_reports"));
+      const userColumns = (await dbAll<{ name: string }>(ctx.db, "PRAGMA table_info(users)")).map((c) => c.name);
+      for (const column of ["totp_secret", "totp_enabled_at", "totp_last_step"]) {
+        assert.ok(userColumns.includes(column), `users.${column}`);
+      }
+      const sessionColumns = (await dbAll<{ name: string }>(ctx.db, "PRAGMA table_info(sessions)")).map((c) => c.name);
+      for (const column of ["session_id", "user_agent"]) {
+        assert.ok(sessionColumns.includes(column), `sessions.${column}`);
+      }
+      const showcaseColumns = (await dbAll<{ name: string }>(ctx.db, "PRAGMA table_info(showcase)")).map((c) => c.name);
+      for (const column of ["hidden_at", "hidden_reason"]) {
+        assert.ok(showcaseColumns.includes(column), `showcase.${column}`);
+      }
 
       const official = await dbGet<{ id: string; email: string; name: string }>(
         ctx.db,
@@ -315,8 +339,14 @@ describe("legacy v1 → v2 migration", () => {
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%legacy%'",
       );
       assert.equal(tables.length, 0);
-      const versions = await dbAll<{ version: number }>(db, "SELECT version FROM schema_migrations");
-      assert.deepEqual(versions.map((v) => v.version), [SCHEMA_VERSION]);
+      const versions = await dbAll<{ version: number; name: string }>(
+        db,
+        "SELECT version, name FROM schema_migrations ORDER BY version",
+      );
+      assert.deepEqual(versions, [
+        { version: 2, name: SCHEMA_MIGRATION_V2 },
+        { version: SCHEMA_VERSION, name: SCHEMA_MIGRATION_V3 },
+      ]);
 
       // Users: official + repaired valid user; invalid email dropped.
       const users = await dbAll<{ id: string; email: string; name: string }>(db, "SELECT id, email, name FROM users ORDER BY id");
@@ -477,6 +507,168 @@ describe("legacy v1 → v2 migration", () => {
       assert.equal((await db.execute("PRAGMA foreign_key_check")).rows.length, 0);
     } finally {
       legacy.cleanup();
+    }
+  });
+});
+
+describe("v2 → v3 migration", () => {
+  async function v2Db(): Promise<{ db: Client; cleanup: () => void }> {
+    const ctx = tempFileDb();
+    for (const sql of SCHEMA_V2_STATEMENTS) await ctx.db.execute(sql);
+    await dbRun(ctx.db, "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)", [
+      2,
+      SCHEMA_MIGRATION_V2,
+      1_700_000_000_000,
+    ]);
+    for (const [id, label] of [
+      ["api", "API"],
+      ["playground", "Playground"],
+      ["demo", "Public demo"],
+    ]) {
+      await dbRun(ctx.db, "INSERT INTO log_sources (id, label) VALUES (?, ?)", [id, label]);
+    }
+    const now = 1_700_000_000_000;
+    await dbRun(ctx.db, "INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)", [
+      "usr_v2",
+      "v2@example.com",
+      "Version Two",
+      "hash_v2",
+      now,
+    ]);
+    await dbRun(
+      ctx.db,
+      "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      ["a".repeat(64), "usr_v2", now, now + 86_400_000],
+    );
+    await dbRun(
+      ctx.db,
+      "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      ["b".repeat(64), "usr_v2", now + 1000, now + 86_400_000],
+    );
+    await dbRun(
+      ctx.db,
+      `INSERT INTO showcase (id, user_id, author_name, title, prompt, continuation,
+                             max_new_tokens, temperature, top_k, prompt_tokens, completion_tokens, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ["pub_v2", "usr_v2", "Version Two", "V2 story", "Once upon a time,", " a v2 story lived on.", 100, 0.8, 40, 5, 6, now],
+    );
+    return ctx;
+  }
+
+  it("upgrades a v2 database in place, backfills session ids and enforces moderation constraints", async () => {
+    const ctx = await v2Db();
+    try {
+      const db = ctx.db;
+      await applySchema(db);
+
+      const migrations = await dbAll<{ version: number; name: string }>(
+        db,
+        "SELECT version, name FROM schema_migrations ORDER BY version",
+      );
+      assert.deepEqual(migrations, [
+        { version: 2, name: SCHEMA_MIGRATION_V2 },
+        { version: SCHEMA_VERSION, name: SCHEMA_MIGRATION_V3 },
+      ]);
+
+      // Existing sessions survive and each receives a distinct public id; user_agent starts NULL.
+      const sessions = await dbAll<{ token_hash: string; session_id: string; user_agent: string | null }>(
+        db,
+        "SELECT token_hash, session_id, user_agent FROM sessions ORDER BY created_at",
+      );
+      assert.equal(sessions.length, 2);
+      for (const session of sessions) {
+        assert.match(session.session_id, /^ses_[0-9a-f]{24}$/);
+        assert.equal(session.user_agent, null);
+      }
+      assert.notEqual(sessions[0].session_id, sessions[1].session_id);
+      assert.deepEqual(
+        sessions.map((s) => s.token_hash),
+        ["a".repeat(64), "b".repeat(64)],
+      );
+
+      await assert.rejects(
+        () =>
+          dbRun(
+            db,
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, session_id) VALUES (?, ?, ?, ?, ?)",
+            ["c".repeat(64), "usr_v2", 2_000, 3_000, sessions[0].session_id],
+          ),
+        /UNIQUE/i,
+      );
+
+      const user = await dbGet<{ totp_secret: string | null; totp_enabled_at: number | null; totp_last_step: number | null }>(
+        db,
+        "SELECT totp_secret, totp_enabled_at, totp_last_step FROM users WHERE id = ?",
+        ["usr_v2"],
+      );
+      assert.deepEqual({ ...user }, { totp_secret: null, totp_enabled_at: null, totp_last_step: null });
+      const story = await dbGet<{ hidden_at: number | null; hidden_reason: string | null }>(
+        db,
+        "SELECT hidden_at, hidden_reason FROM showcase WHERE id = ?",
+        ["pub_v2"],
+      );
+      assert.deepEqual({ ...story }, { hidden_at: null, hidden_reason: null });
+
+      // New tables accept valid rows and enforce their CHECK constraints.
+      const codeHash = "d".repeat(64);
+      await dbRun(db, "INSERT INTO user_recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)", [
+        "usr_v2",
+        codeHash,
+        1_700_000_000_100,
+      ]);
+      await dbRun(
+        db,
+        "INSERT INTO showcase_reports (id, showcase_id, reporter_hash, reason, created_at) VALUES (?, ?, ?, ?, ?)",
+        ["rep_v2", "pub_v2", "user:usr_reporter", "Spam", 1_700_000_000_200],
+      );
+      await assert.rejects(
+        () =>
+          dbRun(
+            db,
+            "INSERT INTO showcase_reports (id, showcase_id, reporter_hash, reason, created_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ["rep_bad", "pub_v2", "user:usr_reporter", "Spam", 1_000, 2_000],
+          ),
+        /CHECK/i,
+      );
+      await assert.rejects(
+        () =>
+          dbRun(
+            db,
+            "INSERT INTO user_recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)",
+            ["usr_v2", "too-short", 1_000],
+          ),
+        /CHECK/i,
+      );
+
+      // Deleting the showcase story cascades to its reports.
+      await dbRun(db, "DELETE FROM showcase WHERE id = ?", ["pub_v2"]);
+      assert.equal(Number((await dbGet<{ c: number }>(db, "SELECT COUNT(*) AS c FROM showcase_reports"))?.c), 0);
+
+      // Re-running is a no-op and leaves exactly the two migration rows.
+      await applySchema(db);
+      assert.equal(Number((await dbGet<{ c: number }>(db, "SELECT COUNT(*) AS c FROM schema_migrations"))?.c), 2);
+      assert.equal((await db.execute("PRAGMA foreign_key_check")).rows.length, 0);
+
+      // Deleting the user removes sessions and recovery codes through foreign keys.
+      await dbRun(db, "DELETE FROM users WHERE id = ?", ["usr_v2"]);
+      assert.equal(Number((await dbGet<{ c: number }>(db, "SELECT COUNT(*) AS c FROM sessions"))?.c), 0);
+      assert.equal(Number((await dbGet<{ c: number }>(db, "SELECT COUNT(*) AS c FROM user_recovery_codes"))?.c), 0);
+      assert.equal((await db.execute("PRAGMA foreign_key_check")).rows.length, 0);
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it("refuses a database newer than the build supports", async () => {
+    const ctx = tempFileDb();
+    try {
+      await ctx.db.execute(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)",
+      );
+      await dbRun(ctx.db, "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)", [99, "future", 1]);
+      await assert.rejects(() => applySchema(ctx.db), /newer than this build supports/);
+    } finally {
+      ctx.cleanup();
     }
   });
 });

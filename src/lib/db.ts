@@ -5,17 +5,22 @@
 //   v2  normalized schema: foreign keys with explicit delete actions, CHECK constraints, a
 //       `log_sources` lookup table, typed Showcase sampling columns instead of `params_json`,
 //       a reserved `official` account for starter stories, and an atomic rate-limit event table.
+//   v3  account security and moderation: TOTP enrollment columns on `users`, hashed one-time
+//       recovery codes, a public `session_id` and `user_agent` on `sessions`, and hidden flags
+//       plus a `showcase_reports` table for moderator review.
 //
 // Local development uses .data/qriosera.db; production mounts QRIOSERA_DATA_DIR or sets
 // TURSO_DATABASE_URL (+ TURSO_AUTH_TOKEN). Existing v1 databases are migrated in place, once,
-// inside a transaction on first use.
+// inside a transaction on first use; v2 databases upgrade incrementally to v3.
 
 import { createClient, type Client, type InStatement, type InValue, type ResultSet } from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
 import { parseShowcaseParamsJson } from "./showcase-params";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+export const SCHEMA_MIGRATION_V2 = "normalized_schema";
+export const SCHEMA_MIGRATION_V3 = "two_factor_sessions_moderation";
 
 /** Reserved system account that owns the official Showcase starter stories. */
 export const OFFICIAL_USER_ID = "official";
@@ -125,6 +130,51 @@ const INDEXES_V2: string[] = [
   `CREATE INDEX idx_rate_events_bucket ON rate_limit_events(bucket, created_at)`,
 ];
 
+/** The exact v2 schema statements, exported so migration tests can build a v2 fixture. */
+export const SCHEMA_V2_STATEMENTS: readonly string[] = [...TABLES_V2, ...INDEXES_V2];
+
+const COLUMNS_V3: string[] = [
+  "ALTER TABLE users ADD COLUMN totp_secret TEXT",
+  "ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER",
+  "ALTER TABLE users ADD COLUMN totp_last_step INTEGER",
+  "ALTER TABLE sessions ADD COLUMN session_id TEXT",
+  "ALTER TABLE sessions ADD COLUMN user_agent TEXT CHECK (user_agent IS NULL OR length(user_agent) <= 200)",
+  "ALTER TABLE showcase ADD COLUMN hidden_at INTEGER",
+  "ALTER TABLE showcase ADD COLUMN hidden_reason TEXT CHECK (hidden_reason IS NULL OR length(hidden_reason) <= 200)",
+];
+
+// Sessions created before v3 have no public id; give each one a random, non-secret id so the
+// owner can list and revoke it from Settings without ever exposing the token hash.
+const BACKFILL_V3: string[] = [
+  "UPDATE sessions SET session_id = 'ses_' || lower(hex(randomblob(12))) WHERE session_id IS NULL",
+];
+
+const TABLES_V3: string[] = [
+  `CREATE TABLE user_recovery_codes (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL CHECK (length(code_hash) = 64),
+    created_at INTEGER NOT NULL CHECK (created_at > 0),
+    used_at INTEGER,
+    PRIMARY KEY (user_id, code_hash)
+  ) WITHOUT ROWID`,
+  `CREATE TABLE showcase_reports (
+    id TEXT PRIMARY KEY,
+    showcase_id TEXT NOT NULL REFERENCES showcase(id) ON DELETE CASCADE,
+    reporter_hash TEXT NOT NULL CHECK (length(reporter_hash) BETWEEN 1 AND 128),
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 300),
+    created_at INTEGER NOT NULL CHECK (created_at > 0),
+    resolved_at INTEGER,
+    resolution TEXT CHECK (resolution IS NULL OR resolution IN ('hidden', 'dismissed')),
+    CHECK ((resolved_at IS NULL) = (resolution IS NULL))
+  )`,
+];
+
+const INDEXES_V3: string[] = [
+  `CREATE UNIQUE INDEX idx_sessions_session_id ON sessions(session_id)`,
+  `CREATE INDEX idx_showcase_reports_showcase ON showcase_reports(showcase_id, created_at)`,
+  `CREATE INDEX idx_showcase_reports_open ON showcase_reports(resolved_at, created_at)`,
+];
+
 const LEGACY_TABLES = ["users", "sessions", "api_keys", "request_logs", "showcase"] as const;
 const LEGACY_INDEXES = [
   "idx_sessions_user",
@@ -195,6 +245,20 @@ async function createTablesV2(exec: Executor): Promise<void> {
   for (const statement of TABLES_V2) await exec.execute(statement);
   for (const statement of INDEXES_V2) await exec.execute(statement);
   await seedReferenceRows(exec);
+}
+
+async function applyV3Schema(exec: Executor): Promise<void> {
+  for (const statement of COLUMNS_V3) await exec.execute(statement);
+  for (const statement of BACKFILL_V3) await exec.execute(statement);
+  for (const statement of TABLES_V3) await exec.execute(statement);
+  for (const statement of INDEXES_V3) await exec.execute(statement);
+}
+
+async function recordMigration(exec: Executor, version: number, name: string, appliedAt = Date.now()): Promise<void> {
+  await exec.execute({
+    sql: "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+    args: [version, name, appliedAt],
+  });
 }
 
 function cleanLine(value: unknown): string {
@@ -410,12 +474,11 @@ async function migrateLegacy(client: Client, present: Set<string>): Promise<void
       throw new Error(`migration produced ${violations.rows.length} foreign key violation(s)`);
     }
 
-    await tx.execute({
-      sql: "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-      args: [SCHEMA_VERSION, "normalized_schema", Date.now()],
-    });
+    await recordMigration(tx, 2, SCHEMA_MIGRATION_V2);
+    await applyV3Schema(tx);
+    await recordMigration(tx, 3, SCHEMA_MIGRATION_V3);
     await tx.commit();
-    console.info("[db] migrated legacy schema to v2:", JSON.stringify(report));
+    console.info("[db] migrated legacy schema to v3:", JSON.stringify(report));
   } catch (err) {
     try {
       await tx.rollback();
@@ -438,11 +501,42 @@ async function createFresh(client: Client): Promise<void> {
   const tx = await client.transaction("write");
   try {
     await createTablesV2(tx);
-    await tx.execute({
-      sql: "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-      args: [SCHEMA_VERSION, "normalized_schema", Date.now()],
-    });
+    await recordMigration(tx, 2, SCHEMA_MIGRATION_V2);
+    await applyV3Schema(tx);
+    await recordMigration(tx, 3, SCHEMA_MIGRATION_V3);
+    const violations = await tx.execute("PRAGMA foreign_key_check");
+    if (violations.rows.length > 0) {
+      throw new Error(`fresh schema produced ${violations.rows.length} foreign key violation(s)`);
+    }
     await tx.commit();
+  } catch (err) {
+    try {
+      await tx.rollback();
+    } catch {
+      // transaction already closed
+    }
+    throw err;
+  } finally {
+    try {
+      tx.close();
+    } catch {
+      // already closed
+    }
+  }
+}
+
+/** Upgrades an existing v2 database to v3 inside one transaction. */
+async function migrateV2ToV3(client: Client): Promise<void> {
+  const tx = await client.transaction("write");
+  try {
+    await applyV3Schema(tx);
+    await recordMigration(tx, 3, SCHEMA_MIGRATION_V3);
+    const violations = await tx.execute("PRAGMA foreign_key_check");
+    if (violations.rows.length > 0) {
+      throw new Error(`v3 migration produced ${violations.rows.length} foreign key violation(s)`);
+    }
+    await tx.commit();
+    console.info("[db] migrated schema v2 -> v3");
   } catch (err) {
     try {
       await tx.rollback();
@@ -461,8 +555,9 @@ async function createFresh(client: Client): Promise<void> {
 
 /**
  * Creates or migrates the schema. Safe to call repeatedly: a fresh database is built at the
- * current version, a legacy v1 database is upgraded once inside a transaction, and an
- * up-to-date database only gets a quick reference-row check.
+ * current version, a legacy v1 database is upgraded once inside a transaction, a v2 database
+ * is upgraded incrementally to v3, and an up-to-date database only gets a quick reference-row
+ * check.
  */
 export async function applySchema(client: Client): Promise<Client> {
   await client.execute("PRAGMA foreign_keys = ON");
@@ -477,9 +572,15 @@ export async function applySchema(client: Client): Promise<Client> {
   if (existing.has("schema_migrations")) {
     const row = await client.execute("SELECT MAX(version) AS version FROM schema_migrations");
     const version = Number(row.rows[0]?.[0] ?? 0);
-    if (version < SCHEMA_VERSION) {
+    if (version < 2) {
       // No shipped v1 database had a schema_migrations table, so a lower version is unsupported.
-      throw new Error(`Unsupported schema version ${version}; expected ${SCHEMA_VERSION}. Restore from backup.`);
+      throw new Error(`Unsupported schema version ${version}; expected 2 or ${SCHEMA_VERSION}. Restore from backup.`);
+    }
+    if (version > SCHEMA_VERSION) {
+      throw new Error(`Database schema version ${version} is newer than this build supports (${SCHEMA_VERSION}).`);
+    }
+    if (version < SCHEMA_VERSION) {
+      await migrateV2ToV3(client);
     }
     await seedReferenceRows(client);
     return client;
