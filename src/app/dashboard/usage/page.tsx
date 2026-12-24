@@ -413,7 +413,7 @@ export default async function UsagePage({
                         </span>
                       </td>
                       <td className="px-3 py-3.5">
-                        {row.key_id ? (
+                        {row.key_id || row.key_name ? (
                           <>
                             <span className="block text-[13px] text-ink-soft">
                               {row.key_name ?? "Deleted key"}

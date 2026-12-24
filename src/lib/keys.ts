@@ -126,12 +126,18 @@ export async function createApiKey(db: Client, userId: string, rawName: unknown)
     });
   }
 
-  const countRow = await dbGet<{ c: number }>(
+  const secret = generateKeySecret();
+  const now = Date.now();
+  const id = newId("key");
+  // The active-key cap is enforced inside the INSERT so concurrent creations cannot exceed it.
+  const res = await dbRun(
     db,
-    "SELECT COUNT(*) AS c FROM api_keys WHERE user_id = ? AND revoked_at IS NULL",
-    [userId],
+    `INSERT INTO api_keys (id, user_id, name, prefix, last4, key_hash, created_at, rate_limit_rpm)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM api_keys WHERE user_id = ? AND revoked_at IS NULL) < ?`,
+    [id, userId, name, secret.prefix, secret.last4, secret.hash, now, LIMITS.requestsPerMinute, userId, LIMITS.maxActiveKeys],
   );
-  if (Number(countRow?.c ?? 0) >= LIMITS.maxActiveKeys) {
+  if (res.rowsAffected === 0) {
     throw new ApiError(
       400,
       "invalid_request_error",
@@ -139,16 +145,6 @@ export async function createApiKey(db: Client, userId: string, rawName: unknown)
       `You can have at most ${LIMITS.maxActiveKeys} active API keys. Revoke one before creating another.`,
     );
   }
-
-  const secret = generateKeySecret();
-  const now = Date.now();
-  const id = newId("key");
-  await dbRun(
-    db,
-    `INSERT INTO api_keys (id, user_id, name, prefix, last4, key_hash, created_at, rate_limit_rpm)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, name, secret.prefix, secret.last4, secret.hash, now, LIMITS.requestsPerMinute],
-  );
   const row = await dbGet<ApiKeyRow>(db, "SELECT * FROM api_keys WHERE id = ?", [id]);
   if (!row) throw new ApiError(500, "api_error", "internal_error", "Could not create the API key. Try again.");
   return { key: toView(row), secret: secret.raw };
@@ -176,7 +172,9 @@ export async function revokeApiKey(db: Client, userId: string, keyId: string): P
       keyId,
       userId,
     ]);
-    row.revoked_at = now;
+    // Re-read so a concurrent revoke keeps the first timestamp.
+    const current = await findOwnedKey(db, userId, keyId);
+    return toView(current ?? { ...row, revoked_at: now });
   }
   return toView(row);
 }
@@ -198,13 +196,33 @@ export async function rotateApiKey(db: Client, userId: string, keyId: string): P
     );
   }
   const secret = generateKeySecret();
-  await dbRun(
+  // Compare-and-swap on the previous hash: if another request rotated or revoked the key
+  // between our read and write, nothing is overwritten and the caller gets a clear conflict.
+  const res = await dbRun(
     db,
     `UPDATE api_keys
         SET prefix = ?, last4 = ?, key_hash = ?, last_used_at = NULL
-      WHERE id = ? AND user_id = ? AND revoked_at IS NULL`,
-    [secret.prefix, secret.last4, secret.hash, keyId, userId],
+      WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND key_hash = ?`,
+    [secret.prefix, secret.last4, secret.hash, keyId, userId, row.key_hash],
   );
+  if (res.rowsAffected === 0) {
+    const current = await findOwnedKey(db, userId, keyId);
+    if (!current) return null;
+    if (current.revoked_at !== null) {
+      throw new ApiError(
+        400,
+        "invalid_request_error",
+        "key_revoked",
+        "Revoked keys can’t be rotated. Create a new key instead.",
+      );
+    }
+    throw new ApiError(
+      409,
+      "invalid_request_error",
+      "key_conflict",
+      "This key was changed by another request. Reload the page and try again.",
+    );
+  }
   return {
     key: toView({ ...row, prefix: secret.prefix, last4: secret.last4, key_hash: secret.hash, last_used_at: null }),
     secret: secret.raw,

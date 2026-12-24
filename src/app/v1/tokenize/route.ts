@@ -5,11 +5,13 @@ import {
   corsPreflight,
   jsonError,
   jsonOk,
+  rateLimitHeaders,
   readJsonBody,
   toApiError,
 } from "@/lib/http";
 import { authenticateApiKey, extractBearerKey } from "@/lib/keys";
 import { MODEL } from "@/lib/model-info";
+import { checkTokenizeLimit } from "@/lib/rate-limit";
 import { encode } from "@/lib/tokenizer";
 import type { TokenizeResponse } from "@/lib/dto";
 
@@ -61,6 +63,8 @@ export async function POST(req: Request) {
       });
     }
 
+    // Local tokenization has its own per-key budget and does not consume generation quota.
+    const rate = await checkTokenizeLimit(db, key.id);
     const encoded = encode(text);
     const payload: TokenizeResponse = {
       object: "token_list",
@@ -69,7 +73,9 @@ export async function POST(req: Request) {
       ids: encoded.ids,
       tokens: encoded.tokens,
     };
-    return jsonOk(payload, { headers: CORS_HEADERS });
+    return jsonOk(payload, {
+      headers: { ...CORS_HEADERS, ...rateLimitHeaders(rate.limit, rate.remaining, rate.resetSeconds) },
+    });
   } catch (err) {
     return jsonError(toApiError(err), undefined, CORS_HEADERS);
   }

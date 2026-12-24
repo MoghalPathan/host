@@ -10,6 +10,7 @@ import {
 import { dbGet, getDb } from "@/lib/db";
 import type { AuthUser } from "@/lib/dto";
 import { ApiError, jsonError, jsonOk, readJsonBody, toApiError } from "@/lib/http";
+import { checkLoginAllowed, clearLoginFailures, recordLoginFailure } from "@/lib/rate-limit";
 
 // A dummy hash so unknown emails take the same scrypt time as known ones.
 let dummyHash: Promise<string> | null = null;
@@ -30,11 +31,14 @@ export async function POST(req: NextRequest) {
     if (!email || !password) {
       throw new ApiError(400, "invalid_request_error", "missing_credentials", "Enter your email and password.");
     }
-    if (password.length > 200) {
-      throw new ApiError(401, "authentication_error", "invalid_credentials", "Incorrect email or password.");
-    }
 
     const db = await getDb();
+    // Brute-force protection is checked before the expensive scrypt verification.
+    await checkLoginAllowed(db, req, email);
+    if (password.length > 200) {
+      await recordLoginFailure(db, req, email);
+      throw new ApiError(401, "authentication_error", "invalid_credentials", "Incorrect email or password.");
+    }
     const row = await dbGet<AuthUser & { password_hash: string }>(
       db,
       "SELECT id, email, name, created_at, password_hash FROM users WHERE email = ? LIMIT 1",
@@ -43,8 +47,10 @@ export async function POST(req: NextRequest) {
     const stored = row?.password_hash ?? (await getDummyHash());
     const ok = await verifyPassword(password, stored);
     if (!row || !ok) {
+      await recordLoginFailure(db, req, email);
       throw new ApiError(401, "authentication_error", "invalid_credentials", "Incorrect email or password.");
     }
+    await clearLoginFailures(db, email);
 
     const { token } = await createSession(db, row.id);
     const user: AuthUser = {

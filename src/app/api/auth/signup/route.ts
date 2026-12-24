@@ -4,12 +4,15 @@ import { applySessionCookie, createSession, hashPassword, isSecureRequest, parse
 import { dbGet, dbRun, getDb } from "@/lib/db";
 import type { AuthUser } from "@/lib/dto";
 import { ApiError, jsonError, jsonOk, readJsonBody, toApiError } from "@/lib/http";
+import { consumeSignupQuota } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await readJsonBody(req);
     const input = parseSignup(body);
     const db = await getDb();
+    // Per-IP account creation budget: blocks scripted signups before any password hashing.
+    await consumeSignupQuota(db, req);
 
     const existing = await dbGet<{ id: string }>(db, "SELECT id FROM users WHERE email = ? LIMIT 1", [input.email]);
     if (existing) {

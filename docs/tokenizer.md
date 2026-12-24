@@ -24,4 +24,4 @@ The docs tokenize page computes its sample with the same `encode()` function, so
 
 ## Cost
 
-Tokenization is CPU-only, has a 10,000-character cap and never calls the model server. It is not rate-limited or written to usage logs.
+Tokenization is CPU-only, has a 10,000-character cap and never calls the model server. It has its own per-key budget of 120 requests per rolling minute (`checkTokenizeLimit`), returns `x-ratelimit-*` headers, and never consumes generation quota or writes to usage logs.

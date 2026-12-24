@@ -1,15 +1,10 @@
-// Usage and rate-limit tests against a throwaway SQLite database.
+// Usage aggregation, request logging and key-snapshot tests against a throwaway SQLite database.
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Client } from "@libsql/client";
-import { dbRun } from "../src/lib/db";
-import { ApiError } from "../src/lib/http";
-import { LIMITS } from "../src/lib/model-info";
+import { dbGet, dbRun } from "../src/lib/db";
 import {
-  checkAccountPlaygroundLimit,
-  checkDemoRateLimit,
-  checkKeyRateLimits,
   getPublicPlatformStats,
   getUsageLogsForExport,
   getUsageSummary,
@@ -61,23 +56,14 @@ async function seedKey(
   db: Client,
   id: string,
   userId: string,
-  rateLimitRpm: number = LIMITS.requestsPerMinute,
+  name = `Key ${id}`,
 ): Promise<void> {
   await dbRun(
     db,
     `INSERT INTO api_keys (id, user_id, name, prefix, last4, key_hash, created_at, rate_limit_rpm)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, `Key ${id}`, "qs_live_test", "test", `hash_${id}`, Date.now(), rateLimitRpm],
+    [id, userId, name, "qs_live_test", "test", `hash_${id}`, Date.now(), 20],
   );
-}
-
-function isApiError(status: number, code: string) {
-  return (err: unknown) => {
-    assert.ok(err instanceof ApiError, `expected ApiError, got ${String(err)}`);
-    assert.equal(err.status, status);
-    assert.equal(err.code, code);
-    return true;
-  };
 }
 
 describe("promptPreview and logRequest", () => {
@@ -100,153 +86,59 @@ describe("promptPreview and logRequest", () => {
     await logRequest(db, { id: "log_closed", userId: null, keyId: null, source: "demo", status: 200 });
     cleanup();
   });
-});
 
-describe("checkKeyRateLimits", () => {
-  let ctx: TestDb;
-  let userId: string;
-  before(async () => {
-    ctx = await createTestDb();
-    userId = await seedUser(ctx.db, "usr_rl", "rl@example.com");
-  });
-  after(() => ctx.cleanup());
-
-  it("allows requests under the per-key minute limit and reports remaining", async () => {
-    await seedKey(ctx.db, "key_a", userId, 3);
-    await insertLog(ctx.db, { id: "a1", userId, keyId: "key_a" });
-    await insertLog(ctx.db, { id: "a2", userId, keyId: "key_a" });
-
-    const rate = await checkKeyRateLimits(ctx.db, { id: "key_a", user_id: userId, rate_limit_rpm: 3 });
-    assert.equal(rate.limit, 3);
-    assert.equal(rate.remaining, 1);
-    assert.ok(rate.resetSeconds > 0 && rate.resetSeconds <= 60);
-  });
-
-  it("rejects once the minute window is full with 429 and Retry-After", async () => {
-    await insertLog(ctx.db, { id: "a3", userId, keyId: "key_a" });
-    await assert.rejects(
-      () => checkKeyRateLimits(ctx.db, { id: "key_a", user_id: userId, rate_limit_rpm: 3 }),
-      (err: unknown) => {
-        assert.ok(err instanceof ApiError);
-        assert.equal(err.status, 429);
-        assert.equal(err.code, "rate_limit_exceeded");
-        assert.equal(err.type, "rate_limit_error");
-        assert.equal(err.headers["x-ratelimit-limit-requests"], "3");
-        assert.equal(err.headers["x-ratelimit-remaining-requests"], "0");
-        assert.ok(Number(err.headers["retry-after"]) >= 1);
-        return true;
-      },
+  it("falls back to a null key_id when the key disappears mid-flight, keeping the label snapshot", async () => {
+    const userId = await seedUser(ctx.db, "usr_log_fk", "log-fk@example.com");
+    await logRequest(ctx.db, {
+      id: "log_fk",
+      userId,
+      keyId: "key_missing",
+      keyName: "Vanished key",
+      keyPrefix: "qs_live_vani",
+      source: "api",
+      status: 200,
+    });
+    const row = await dbGet<{ key_id: string | null; key_name: string | null }>(
+      ctx.db,
+      "SELECT key_id, key_name FROM request_logs WHERE id = ?",
+      ["log_fk"],
     );
+    assert.equal(row?.key_id, null);
+    assert.equal(row?.key_name, "Vanished key");
   });
 
-  it("ignores 429 rows and rows outside the minute window", async () => {
-    await seedKey(ctx.db, "key_b", userId, 2);
-    const now = Date.now();
-    await insertLog(ctx.db, { id: "b1", userId, keyId: "key_b", status: 200, createdAt: now });
-    await insertLog(ctx.db, { id: "b2", userId, keyId: "key_b", status: 429, createdAt: now });
-    await insertLog(ctx.db, { id: "b3", userId, keyId: "key_b", status: 429, createdAt: now });
-    await insertLog(ctx.db, { id: "b4", userId, keyId: "key_b", status: 200, createdAt: now - 61_000 });
-
-    const rate = await checkKeyRateLimits(ctx.db, { id: "key_b", user_id: userId, rate_limit_rpm: 2 });
-    assert.equal(rate.remaining, 1);
-  });
-
-  it("enforces the rolling 24-hour account quota across keys, API and playground", async () => {
-    const dailyUser = await seedUser(ctx.db, "usr_daily", "daily@example.com");
-    await seedKey(ctx.db, "key_daily", dailyUser, 10_000);
-    const now = Date.now();
-    const statements = Array.from({ length: LIMITS.requestsPerDay }, (_, i) => ({
-      sql: `INSERT INTO request_logs
-              (id, user_id, key_id, source, client_hash, created_at, status, error_code, prompt_tokens, completion_tokens, latency_ms, prompt_preview)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        `daily_${i}`,
-        dailyUser,
-        i % 2 === 0 ? "key_daily" : null,
-        i % 2 === 0 ? "api" : "playground",
-        null,
-        now - 60_000,
-        200,
-        null,
-        1,
-        1,
-        10,
-        null,
-      ],
-    }));
-    for (let i = 0; i < statements.length; i += 500) {
-      await ctx.db.batch(statements.slice(i, i + 500), "write");
-    }
-
-    await assert.rejects(
-      () => checkKeyRateLimits(ctx.db, { id: "key_daily", user_id: dailyUser, rate_limit_rpm: 10_000 }),
-      isApiError(429, "daily_quota_exceeded"),
-    );
-  });
-
-  it("does not count demo rows toward the account daily quota", async () => {
-    const demoUser = await seedUser(ctx.db, "usr_demo_quota", "demo-quota@example.com");
-    await seedKey(ctx.db, "key_demo_quota", demoUser, 2);
-    const now = Date.now();
-    for (let i = 0; i < 5; i++) {
-      await insertLog(ctx.db, { id: `dq_${i}`, userId: demoUser, source: "demo", createdAt: now });
-    }
-    await insertLog(ctx.db, { id: "dq_api", userId: demoUser, keyId: "key_demo_quota", createdAt: now });
-    const rate = await checkKeyRateLimits(ctx.db, { id: "key_demo_quota", user_id: demoUser, rate_limit_rpm: 2 });
-    assert.equal(rate.remaining, 1);
-  });
-
-  it("falls back to the default RPM for a zero/invalid key limit", async () => {
-    const fallbackUser = await seedUser(ctx.db, "usr_fallback", "fallback@example.com");
-    const rate = await checkKeyRateLimits(ctx.db, { id: "key_any", user_id: fallbackUser, rate_limit_rpm: 0 });
-    assert.equal(rate.limit, LIMITS.requestsPerMinute);
-  });
-});
-
-describe("checkAccountPlaygroundLimit and checkDemoRateLimit", () => {
-  let ctx: TestDb;
-  before(async () => {
-    ctx = await createTestDb();
-  });
-  after(() => ctx.cleanup());
-
-  it("limits keyless playground calls per account per minute", async () => {
-    const userId = await seedUser(ctx.db, "usr_pg", "pg@example.com");
-    const now = Date.now();
-    // API rows for the same account must not consume the playground minute window.
-    for (let i = 0; i < 25; i++) {
-      await insertLog(ctx.db, { id: `pg_api_${i}`, userId, keyId: "some_key", source: "api", createdAt: now });
-    }
-    const ok = await checkAccountPlaygroundLimit(ctx.db, userId);
-    assert.equal(ok.remaining, LIMITS.requestsPerMinute);
-
-    for (let i = 0; i < LIMITS.requestsPerMinute; i++) {
-      await insertLog(ctx.db, { id: `pg_${i}`, userId, source: "playground", createdAt: now });
-    }
-    await assert.rejects(() => checkAccountPlaygroundLimit(ctx.db, userId), isApiError(429, "rate_limit_exceeded"));
-  });
-
-  it("limits the public demo per client hash for five minutes", async () => {
-    const now = Date.now();
-    for (let i = 0; i < LIMITS.demo.requests; i++) {
-      await insertLog(ctx.db, { id: `demo_${i}`, source: "demo", clientHash: "hash_a", createdAt: now });
-    }
-    await assert.rejects(() => checkDemoRateLimit(ctx.db, "hash_a"), isApiError(429, "demo_rate_limit_exceeded"));
-
-    // 429 rows and rows older than the window do not count.
-    const ok = await checkDemoRateLimit(ctx.db, "hash_b");
-    assert.equal(ok.remaining, LIMITS.demo.requests);
-    for (let i = 0; i < LIMITS.demo.requests; i++) {
-      await insertLog(ctx.db, {
-        id: `demo_old_${i}`,
-        source: "demo",
-        clientHash: "hash_c",
-        createdAt: now - LIMITS.demo.windowMs - 1000,
+  it("keeps the key label snapshot after the key row is deleted", async () => {
+    const local = await createTestDb();
+    try {
+      const userId = await seedUser(local.db, "usr_snapshot", "snapshot@example.com");
+      await seedKey(local.db, "key_snap", userId, "Laptop key");
+      await logRequest(local.db, {
+        id: "log_snap",
+        userId,
+        keyId: "key_snap",
+        keyName: "Laptop key",
+        keyPrefix: "qs_live_test",
+        source: "api",
+        status: 200,
       });
-      await insertLog(ctx.db, { id: `demo_429_${i}`, source: "demo", clientHash: "hash_c", status: 429, createdAt: now });
+      await dbRun(local.db, "DELETE FROM api_keys WHERE id = ?", ["key_snap"]);
+
+      const row = await dbGet<{ key_id: string | null; key_name: string | null; key_prefix: string | null }>(
+        local.db,
+        "SELECT key_id, key_name, key_prefix FROM request_logs WHERE id = ?",
+        ["log_snap"],
+      );
+      assert.equal(row?.key_id, null, "foreign key sets key_id to NULL");
+      assert.equal(row?.key_name, "Laptop key");
+      assert.equal(row?.key_prefix, "qs_live_test");
+
+      const summary = await getUsageSummary(local.db, userId, 14);
+      assert.equal(summary.recent[0].key_id, null);
+      assert.equal(summary.recent[0].key_name, "Laptop key");
+      assert.equal(summary.recent[0].key_prefix, "qs_live_test");
+    } finally {
+      local.cleanup();
     }
-    const old = await checkDemoRateLimit(ctx.db, "hash_c");
-    assert.equal(old.remaining, LIMITS.demo.requests);
   });
 });
 

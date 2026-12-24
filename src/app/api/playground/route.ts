@@ -6,13 +6,9 @@ import { API_LIMITS, callUpstream, parseGenerationParams } from "@/lib/gateway";
 import { ApiError, jsonError, jsonOk, newId, rateLimitHeaders, readJsonBody, toApiError } from "@/lib/http";
 import { type ApiKeyRow } from "@/lib/keys";
 import { MODEL } from "@/lib/model-info";
+import { checkAccountPlaygroundLimit, checkKeyRateLimits } from "@/lib/rate-limit";
 import { countTokens } from "@/lib/tokenizer";
-import {
-  checkAccountPlaygroundLimit,
-  checkKeyRateLimits,
-  logRequest,
-  promptPreview,
-} from "@/lib/usage";
+import { logRequest, promptPreview } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 110;
@@ -26,19 +22,17 @@ export async function POST(req: NextRequest) {
   const started = Date.now();
   const genId = newId("gen");
 
-  let session: ActiveSession;
-  try {
-    session = await requireSession(req);
-  } catch (err) {
-    return jsonError(toApiError(err), genId);
-  }
-
-  const db = await getDb();
+  let db: Awaited<ReturnType<typeof getDb>> | null = null;
+  let session: ActiveSession | null = null;
   let keyId: string | null = null;
+  let keyName: string | null = null;
+  let keyPrefix: string | null = null;
   let promptTokens = 0;
   let preview: string | null = null;
 
   try {
+    session = await requireSession(req);
+    db = await getDb();
     const body = await readJsonBody(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       throw new ApiError(400, "invalid_request_error", "invalid_request", "Request body must be a JSON object.");
@@ -71,6 +65,8 @@ export async function POST(req: NextRequest) {
       );
     }
     keyId = key?.id ?? null;
+    keyName = key?.name ?? null;
+    keyPrefix = key?.prefix ?? null;
 
     const params = parseGenerationParams(raw, API_LIMITS);
     preview = promptPreview(params.prompt);
@@ -87,6 +83,8 @@ export async function POST(req: NextRequest) {
       id: genId,
       userId: session.user.id,
       keyId,
+      keyName,
+      keyPrefix,
       source: "playground",
       status: 200,
       promptTokens,
@@ -113,21 +111,25 @@ export async function POST(req: NextRequest) {
     };
 
     return jsonOk(payload, {
-      headers: rateLimitHeaders(rate.limit, Math.max(0, rate.remaining - 1), rate.resetSeconds),
+      headers: rateLimitHeaders(rate.limit, rate.remaining, rate.resetSeconds),
     });
   } catch (err) {
     const apiErr = toApiError(err);
-    await logRequest(db, {
-      id: genId,
-      userId: session.user.id,
-      keyId,
-      source: "playground",
-      status: apiErr.status,
-      errorCode: apiErr.code,
-      promptTokens,
-      latencyMs: Date.now() - started,
-      promptPreview: preview,
-    });
+    if (db && session) {
+      await logRequest(db, {
+        id: genId,
+        userId: session.user.id,
+        keyId,
+        keyName,
+        keyPrefix,
+        source: "playground",
+        status: apiErr.status,
+        errorCode: apiErr.code,
+        promptTokens,
+        latencyMs: Date.now() - started,
+        promptPreview: preview,
+      });
+    }
     return jsonError(apiErr, genId);
   }
 }

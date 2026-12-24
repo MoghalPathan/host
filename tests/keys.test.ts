@@ -118,6 +118,27 @@ describe("createApiKey and authenticateApiKey", () => {
     );
   });
 
+  it("never exceeds the active-key cap under concurrent creation", async () => {
+    const userId = await seedUser(ctx.db, "usr_cap_race", "cap-race@example.com");
+    const results = await Promise.allSettled(
+      Array.from({ length: LIMITS.maxActiveKeys + 5 }, (_, i) => createApiKey(ctx.db, userId, `race ${i}`)),
+    );
+    const ok = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    assert.equal(ok.length, LIMITS.maxActiveKeys);
+    assert.equal(rejected.length, 5);
+    for (const r of rejected) {
+      assert.ok(r.reason instanceof ApiError);
+      assert.equal(r.reason.code, "key_limit_reached");
+    }
+    const count = await dbGet<{ c: number }>(
+      ctx.db,
+      "SELECT COUNT(*) AS c FROM api_keys WHERE user_id = ? AND revoked_at IS NULL",
+      [userId],
+    );
+    assert.equal(Number(count?.c), LIMITS.maxActiveKeys);
+  });
+
   it("lists keys with usage stats and revoked keys last", async () => {
     const userId = await seedUser(ctx.db, "usr_list", "list@example.com");
     const first = await createApiKey(ctx.db, userId, "First");

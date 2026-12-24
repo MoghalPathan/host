@@ -4,8 +4,9 @@ import { getDb } from "@/lib/db";
 import type { DemoResponse } from "@/lib/dto";
 import { DEMO_LIMITS, callUpstream, parseGenerationParams } from "@/lib/gateway";
 import { clientIp, jsonError, jsonOk, newId, rateLimitHeaders, readJsonBody, toApiError } from "@/lib/http";
+import { checkDemoRateLimit } from "@/lib/rate-limit";
 import { countTokens } from "@/lib/tokenizer";
-import { checkDemoRateLimit, logRequest } from "@/lib/usage";
+import { logRequest } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 110;
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       promptPreview: null,
     });
 
-    const remaining = Math.max(0, rate.remaining - 1);
+    const remaining = Math.max(0, rate.remaining);
     const payload: DemoResponse = {
       text: out.continuation,
       prompt_tokens: promptTokensRef.value,

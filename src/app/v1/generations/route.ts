@@ -14,8 +14,9 @@ import {
 } from "@/lib/http";
 import { authenticateApiKey, extractBearerKey, type ApiKeyRow } from "@/lib/keys";
 import { MODEL } from "@/lib/model-info";
+import { checkKeyRateLimits } from "@/lib/rate-limit";
 import { countTokens } from "@/lib/tokenizer";
-import { checkKeyRateLimits, logRequest, promptPreview } from "@/lib/usage";
+import { logRequest, promptPreview } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 110;
@@ -69,6 +70,8 @@ export async function POST(req: Request) {
       id: genId,
       userId: key.user_id,
       keyId: key.id,
+      keyName: key.name,
+      keyPrefix: key.prefix,
       source: "api",
       status: 200,
       promptTokens,
@@ -98,7 +101,7 @@ export async function POST(req: Request) {
       headers: {
         ...CORS_HEADERS,
         "x-request-id": genId,
-        ...rateLimitHeaders(rate.limit, Math.max(0, rate.remaining - 1), rate.resetSeconds),
+        ...rateLimitHeaders(rate.limit, rate.remaining, rate.resetSeconds),
       },
     });
   } catch (err) {
@@ -109,6 +112,8 @@ export async function POST(req: Request) {
         id: genId,
         userId: auth.key.user_id,
         keyId: auth.key.id,
+        keyName: auth.key.name,
+        keyPrefix: auth.key.prefix,
         source: "api",
         status: apiErr.status,
         errorCode: apiErr.code,

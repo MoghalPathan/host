@@ -35,7 +35,7 @@ function sourceLabel(source: string): string {
 }
 
 function keyLabel(keyId: string | null, keyName: string | null): string {
-  if (!keyId) return "No key";
+  if (!keyId && !keyName) return "No key";
   return keyName ?? "Deleted key";
 }
 

@@ -2,11 +2,11 @@
 
 ## Request logs
 
-`request_logs` is the operational record for generations. Each row stores source, status, error code, prompt/completion tokens, latency and a short prompt preview. It powers both usage charts and rate-limit windows.
+`request_logs` is the operational record for generations. Each row stores source, status, error code, prompt/completion tokens, latency, a short prompt preview and key name/prefix snapshots. It powers usage charts and diagnostics; rate-limit windows live separately in `rate_limit_events`. Rows older than 180 days are deleted by maintenance (`src/lib/maintenance.ts`).
 
 ## Request IDs
 
-Generation responses include `x-request-id`, which equals the generation id. Error responses use the same header. Include it when reporting a failure.
+Every response carries `x-request-id`. Pages and dashboard routes use a server-generated `req_<24 hex>` id from `src/proxy.ts`; generation responses use their `gen_<24 hex>` id. Include it when reporting a failure.
 
 ## Status
 

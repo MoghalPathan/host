@@ -24,7 +24,7 @@ The query starts from `api_keys` and LEFT JOINs matching logs, so revoked keys s
 
 ## Recent requests
 
-The latest 50 rows, newest first, with key name/prefix joined. A missing key name is rendered as **Deleted key**; a null key id is rendered as **No key**.
+The latest 50 rows, newest first. Key name and prefix come from the live `api_keys` row when it still exists, otherwise from the `key_name` / `key_prefix` snapshot written at request time, so deleting a key keeps its name in history while `key_id` becomes `NULL`. A null key id with no snapshot is rendered as **No key**.
 
 ## UI
 

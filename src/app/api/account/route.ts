@@ -9,6 +9,11 @@ import {
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ApiError, jsonError, jsonOk, readJsonBody, toApiError } from "@/lib/http";
+import {
+  checkPasswordAttempts,
+  clearPasswordFailures,
+  recordPasswordFailure,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +38,16 @@ export async function PATCH(req: NextRequest) {
       return jsonOk({ user });
     }
     if (action === "password") {
-      await changeAccountPassword(db, session, raw.current_password, raw.new_password);
+      await checkPasswordAttempts(db, session.user.id);
+      try {
+        await changeAccountPassword(db, session, raw.current_password, raw.new_password);
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "invalid_current_password") {
+          await recordPasswordFailure(db, session.user.id);
+        }
+        throw err;
+      }
+      await clearPasswordFailures(db, session.user.id);
       return jsonOk({ ok: true });
     }
     throw new ApiError(400, "invalid_request_error", "invalid_action", "Action must be “profile” or “password”.");
@@ -55,7 +69,15 @@ export async function DELETE(req: NextRequest) {
     }
     const raw = body as Record<string, unknown>;
     const db = await getDb();
-    await deleteAccount(db, session, raw.password);
+    await checkPasswordAttempts(db, session.user.id);
+    try {
+      await deleteAccount(db, session, raw.password);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "invalid_current_password") {
+        await recordPasswordFailure(db, session.user.id);
+      }
+      throw err;
+    }
     const res = jsonOk({ ok: true });
     clearSessionCookie(res, isSecureRequest(req));
     return res;

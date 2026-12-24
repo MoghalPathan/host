@@ -64,6 +64,8 @@ export const LIMITS = {
   requestsPerMinute: 20,
   requestsPerDay: 2000,
   maxActiveKeys: 10,
+  /** Local tokenizer calls are cheap but CPU-bound; separate per-key bucket, not generation quota. */
+  tokenizePerMinute: 120,
   /** Upstream generation timeout. Serverless functions are capped at 120 s. */
   requestTimeoutMs: 100_000,
   demo: {

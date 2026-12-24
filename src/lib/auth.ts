@@ -8,9 +8,10 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Client } from "@libsql/client";
-import { dbGet, dbRun, getDb } from "./db";
+import { dbBatch, dbGet, dbRun, getDb, OFFICIAL_USER_ID } from "./db";
 import type { AuthUser } from "./dto";
 import { ApiError } from "./http";
+import { maybeRunMaintenance } from "./maintenance";
 
 export const SESSION_COOKIE = "qs_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -58,6 +59,8 @@ export async function createSession(db: Client, userId: string): Promise<{ token
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
   const expiresAt = now + SESSION_TTL_MS;
+  // Opportunistically drop this user's expired sessions so the table stays small.
+  await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?", [userId, now]).catch(() => {});
   await dbRun(db, "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [
     sha256Hex(token),
     userId,
@@ -111,6 +114,7 @@ async function sessionFromToken(token: string | undefined | null): Promise<Activ
   if (!token) return null;
   const tokenHash = sha256Hex(token);
   const db = await getDb();
+  maybeRunMaintenance(db);
   const row = await dbGet<AuthUser & { expires_at: number }>(
     db,
     `SELECT u.id, u.email, u.name, u.created_at, s.expires_at
@@ -118,7 +122,12 @@ async function sessionFromToken(token: string | undefined | null): Promise<Activ
       WHERE s.token_hash = ?`,
     [tokenHash],
   );
-  if (!row || Number(row.expires_at) <= Date.now()) return null;
+  if (!row) return null;
+  if (Number(row.expires_at) <= Date.now()) {
+    // Remove the expired row on sight; never fails a request if cleanup loses a race.
+    dbRun(db, "DELETE FROM sessions WHERE token_hash = ? AND expires_at <= ?", [tokenHash, Date.now()]).catch(() => {});
+    return null;
+  }
   return {
     tokenHash,
     user: { id: row.id, email: row.email, name: row.name, created_at: Number(row.created_at) },
@@ -216,8 +225,14 @@ export async function changeAccountPassword(
     });
   }
   const hash = await hashPassword(next);
-  await dbRun(db, "UPDATE users SET password_hash = ? WHERE id = ?", [hash, session.user.id]);
-  await dbRun(db, "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [session.user.id, session.tokenHash]);
+  // Both statements commit together: a password change can never leave other sessions alive.
+  await dbBatch(db, [
+    { sql: "UPDATE users SET password_hash = ? WHERE id = ?", args: [hash, session.user.id] },
+    {
+      sql: "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+      args: [session.user.id, session.tokenHash],
+    },
+  ]);
 }
 
 /**
@@ -225,6 +240,9 @@ export async function changeAccountPassword(
  * keys, sessions, request logs and published showcase stories with it.
  */
 export async function deleteAccount(db: Client, session: ActiveSession, rawPassword: unknown): Promise<void> {
+  if (session.user.id === OFFICIAL_USER_ID) {
+    throw new ApiError(400, "invalid_request_error", "protected_account", "The system account cannot be deleted.");
+  }
   const password = typeof rawPassword === "string" ? rawPassword : "";
   const row = await dbGet<{ password_hash: string }>(db, "SELECT password_hash FROM users WHERE id = ? LIMIT 1", [
     session.user.id,
@@ -234,11 +252,16 @@ export async function deleteAccount(db: Client, session: ActiveSession, rawPassw
       param: "password",
     });
   }
-  await dbRun(db, "DELETE FROM showcase WHERE user_id = ?", [session.user.id]);
-  await dbRun(db, "DELETE FROM request_logs WHERE user_id = ?", [session.user.id]);
-  await dbRun(db, "DELETE FROM api_keys WHERE user_id = ?", [session.user.id]);
-  await dbRun(db, "DELETE FROM sessions WHERE user_id = ?", [session.user.id]);
-  await dbRun(db, "DELETE FROM users WHERE id = ?", [session.user.id]);
+  // One atomic batch: removing the user cascades to sessions, API keys, request logs and
+  // showcase stories through the foreign keys, and clears this account's rate-limit buckets.
+  const userId = session.user.id;
+  await dbBatch(db, [
+    {
+      sql: "DELETE FROM rate_limit_events WHERE bucket IN (?, ?, ?)",
+      args: [`user_day:${userId}`, `pg_user_rpm:${userId}`, `pw_fail:${userId}`],
+    },
+    { sql: "DELETE FROM users WHERE id = ? AND id != ?", args: [userId, OFFICIAL_USER_ID] },
+  ]);
 }
 
 /* ───────────────────────────── input validation ───────────────────────────── */
