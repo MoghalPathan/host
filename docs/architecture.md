@@ -7,9 +7,9 @@ QrioSera Platform is a single Next.js application. There is no separate backend 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | UI | `src/components`, `src/app/**/page.tsx` | Render pages, forms and charts; call same-origin APIs. |
-| Edge proxy | `src/proxy.ts`, `src/lib/route-policy.ts`, `src/lib/request-id.ts` | Request ids, security headers, central CORS preflight, JSON 404/405, method and body framing guards. |
+| Edge proxy | `src/proxy.ts`, `src/lib/route-policy.ts`, `src/lib/request-id.ts`, `src/lib/security-headers.ts` | Request ids, security headers + static CSP, central CORS preflight, JSON 404/405, method and body framing guards. |
 | Route handlers | `src/app/api`, `src/app/v1`, `src/app/health` | Authenticate, validate, rate-limit and serialize. |
-| Domain | `src/lib/auth.ts`, `keys.ts`, `usage.ts`, `rate-limit.ts`, `showcase.ts`, `gateway.ts`, `maintenance.ts` | Sessions, keys, atomic quotas, showcase stories, upstream calls, cleanup. |
+| Domain | `src/lib/auth.ts`, `keys.ts`, `usage.ts`, `rate-limit.ts`, `showcase.ts`, `totp.ts`, `two-factor.ts`, `gateway.ts`, `maintenance.ts` | Sessions (including active-session listing), TOTP 2FA and recovery codes, keys, atomic quotas, showcase stories and moderation hooks, upstream calls, cleanup. |
 | Persistence | `src/lib/db.ts` | libSQL client, versioned schema and migration, typed query helpers. |
 | Upstream | `QRIOSERA_UPSTREAM_URL` | The live QrioSera-1 inference server. |
 
@@ -23,7 +23,7 @@ The root layout only owns `<html>`, `<body>`, self-hosted font CSS, metadata and
 
 ## Request edge
 
-`src/proxy.ts` runs for every page and API request except `_next/static`, `_next/image`, icons and static assets. It mints a server-side request id, adds security headers (HSTS on HTTPS) and, for `/api/*` and `/v1/*`, consults the shared policy table:
+`src/proxy.ts` runs for every page and API request except `_next/static`, `_next/image`, icons and static assets. It mints a server-side request id, adds security headers (including the static `Content-Security-Policy` from `src/lib/security-headers.ts`, plus HSTS on HTTPS) and, for `/api/*` and `/v1/*`, consults the shared policy table:
 
 - unknown path → JSON `404 not_found`;
 - unsupported method → JSON `405 method_not_allowed` with `Allow` (`HEAD` allowed wherever `GET` is);

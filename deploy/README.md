@@ -296,7 +296,9 @@ Container logs use Docker's `json-file` driver capped at three 10 MB files, so a
 cannot fill the root disk. `provision.sh` writes the backup/watchdog scripts and units; the
 compose file is replaced on each deploy.
 
-Caddy sets `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+Caddy sets `Strict-Transport-Security`, `Content-Security-Policy` (the same static policy the app's
+proxy sends; the string is mirrored verbatim from `src/lib/security-headers.ts` and a test checks
+they match), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone,
 geolocation, payment and USB disabled) and `Cross-Origin-Opener-Policy: same-origin` on every
 route, and removes the `Server` header. After editing `deploy/Caddyfile`, copy it to
@@ -326,10 +328,34 @@ See [`deploy/.env.example`](.env.example). The important values:
 | `QRIOSERA_UPSTREAM_URL` | Loopback URL of the model container (`http://127.0.0.1:7860`) |
 | `DEMO_RATE_SALT` | Salt for hashed demo-client identifiers |
 | `GITHUB_TOKEN` | Optional; raises the GitHub API budget for `/model` and `/api/repo` |
+| `TOTP_ENCRYPTION_KEY` | Optional; key material for encrypting stored 2FA secrets at rest (`openssl rand -hex 32`). Falls back to `DEMO_RATE_SALT` |
+| `MODERATION_TOKEN` | Optional; enables `POST /api/showcase/:id/moderate` via the `x-moderation-token` header. Unset → `503 moderation_unconfigured` |
 | `QRIOSERA_DATA_DIR` | SQLite directory (`/data` in the container) |
 
 External to `.env`, `/opt/qriosera-platform/monitor.env` accepts optional `ALERT_WEBHOOK_URL`
 and `PING_URL` for the host watchdog.
+
+Append new production values to `/opt/qriosera-platform/.env` (keep mode `600`) and recreate the
+container with `sudo docker compose -f /opt/qriosera-platform/docker-compose.yml up -d`. Example
+for the two v0.5.0 variables:
+
+```bash
+printf 'TOTP_ENCRYPTION_KEY=%s\nMODERATION_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" \
+  | sudo tee -a /opt/qriosera-platform/.env >/dev/null
+sudo chmod 600 /opt/qriosera-platform/.env
+```
+
+Moderation hook usage (operator only):
+
+```bash
+curl -s -X POST https://qriosera.duckdns.org/api/showcase/pub_xxx/moderate \
+  -H "x-moderation-token: $MODERATION_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"action":"hide","reason":"Spam"}'
+```
+
+`totp_secret` values are encrypted with `TOTP_ENCRYPTION_KEY`; rotating the key makes existing
+TOTP secrets unreadable (accounts can still sign in with a recovery code, turn 2FA off with their
+password and re-enroll), so treat it as long-lived.
 
 `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` remain supported if you ever move the database off
 the host; when set they take precedence over the local file.

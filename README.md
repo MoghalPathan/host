@@ -20,14 +20,14 @@ The developer platform for **QrioSera-1** — a 29.4M-parameter GPT-style story 
 
 - **Landing page + live demo** — full-bleed hero and a real live demo capped at 6 tries per 5 minutes per hashed IP, plus numbered sections for capabilities, API, model card, pricing and FAQ.
 - **Mission Control** (`/status`) — live platform checks, a real health probe of the QrioSera-1 inference server, aggregate usage telemetry (counts only, 429s excluded) and published limits, with 30-second auto-refresh.
-- **Showcase** (`/showcase`) — official starter examples marked as such, plus an opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove a community story. `npm run seed:showcase` generates the official examples from the live model as idempotent SQL.
+- **Showcase** (`/showcase`) — official starter examples marked as such, plus an opt-in gallery of playground runs that authors choose to publish. Stories show the prompt, continuation, sampling settings, token counts and author name; only the owner can remove a community story. Visitors can report community stories, and an operator token enables hide/unhide/dismiss moderation hooks; hidden stories disappear from public listings but stay visible (flagged) to their owner. `npm run seed:showcase` generates the official examples from the live model as idempotent SQL.
 - **Changelog** (`/changelog`) — plain-language release notes for what actually shipped.
 - **Command palette** — ⌘K / Ctrl+K (or the header and docs search buttons) to jump across docs, platform pages, console screens and account pages; arrow keys + Enter.
 - **Model & repository** (`/model`) — what QrioSera-1 is, and a live snapshot of the `MoghalPathan/QrioSera` training repository (overview, recent commits, root tree) from `/api/repo`, with a static fallback when GitHub is unreachable.
 - **Docs** — nine pages covering authentication, generations, tokenize, models, rate limits, errors, Python/Node/browser/curl examples and a step-by-step training guide (`/docs/training`), plus an OpenAPI 3.1 spec at `/v1/openapi.json`. The parameter tables, limits and base URLs are driven by the same source of truth as the running API.
-- **Auth** — email/password sign-up and sign-in with scrypt hashing, opaque server-side sessions (SHA-256 at rest) and a 30-day `httpOnly` cookie.
+- **Auth** — email/password sign-up and sign-in with scrypt hashing, opaque server-side sessions (SHA-256 at rest, public session ids and sanitized device labels) and a 30-day `httpOnly` cookie. Optional TOTP two-factor authentication (RFC 6238, replay-guarded, secret encrypted at rest with AES-256-GCM) with ten one-time recovery codes; login becomes a two-step password + code flow.
 - **Dashboard** — overview, API keys (create with one-time reveal, rotate, revoke, delete; max 10 active), usage charts (7/14/30/90 days, requests or tokens, failed-request markers), per-key breakdown, a recent-requests log and CSV export.
-- **Account settings** (`/dashboard/settings`) — change your display name, change your password (signs out every other session) or permanently delete the account and its data after password confirmation.
+- **Account settings** (`/dashboard/settings`) — change your display name, change your password (signs out every other session), turn two-factor authentication on or off (QR code, manual key, recovery codes), review active sessions and revoke one or all others, or permanently delete the account and its data after password confirmation.
 - **Playground** — session-authenticated generation with starter prompts, `max_new_tokens` / `temperature` / `top_k` sliders, API-key attribution, session history, copy buttons, keyboard shortcut (`Ctrl/Cmd + Enter`) and one-click publishing to the Showcase.
 - **Public HTTP API** — key-authenticated generation and tokenization, plus a public model catalog and health/status endpoints.
 
@@ -74,7 +74,9 @@ All variables are optional for local development; see `.env.example`.
 | `QRIOSERA_UPSTREAM_URL` | `https://qriosera.duckdns.org` | Upstream inference server the gateway calls (`/generate`, `/health`) |
 | `TURSO_DATABASE_URL` (alias `LIBSQL_URL`) | local `.data/qriosera.db` | Hosted libSQL database URL for production |
 | `TURSO_AUTH_TOKEN` (alias `LIBSQL_AUTH_TOKEN`) | — | Token for the hosted database |
-| `DEMO_RATE_SALT` / `SESSION_SECRET` | built-in dev salt | Salt for hashing demo visitor IPs |
+| `DEMO_RATE_SALT` / `SESSION_SECRET` | built-in dev salt | Salt for hashing demo visitor IPs; fallback key material for TOTP secret encryption |
+| `TOTP_ENCRYPTION_KEY` | falls back to `DEMO_RATE_SALT` | Preferred key material for encrypting stored TOTP secrets at rest (`openssl rand -hex 32`) |
+| `MODERATION_TOKEN` | unset | Enables `POST /api/showcase/:id/moderate` via the `x-moderation-token` header |
 
 **Persistence:** without a hosted database URL, local runs use `.data/qriosera.db`. On Vercel without Turso configured, the app falls back to `/tmp/qriosera.db` — fine for a smoke test, but ephemeral; configure Turso for durable accounts, keys and logs.
 
@@ -104,12 +106,16 @@ Dashboard, console and showcase endpoints:
 | `GET /api/usage?days=7\|14\|30\|90` | Cookie | Totals, per-key breakdown and recent logs. |
 | `GET /api/usage/export?days=7\|14\|30\|90` | Cookie | Request-log CSV (max 5,000 rows, 429s and demo rows excluded, formula-injection protected). |
 | `PATCH /api/account` | Cookie | `{ "action": "profile", "name" }` or `{ "action": "password", "current_password", "new_password" }`. |
-| `DELETE /api/account` | Cookie | Permanently deletes the account and its keys, logs, sessions and showcase stories; body `{ "password" }`. |
-| `GET /api/showcase` | Public | Published showcase stories, newest first. |
+| `DELETE /api/account` | Cookie | Permanently deletes the account and its keys, logs, sessions, recovery codes and showcase stories; body `{ "password" }`. |
+| `GET /api/account/sessions`, `DELETE /api/account/sessions/:id`, `POST /api/account/sessions/revoke-others` | Cookie | List active sessions, revoke one (clears the cookie when it is the current one), or sign out every other session. |
+| `POST /api/account/2fa/setup`, `/confirm`, `/disable`, `/recovery-codes` | Cookie + password/code | Enroll TOTP (returns secret, otpauth URI and QR PNG data URL), confirm and get ten one-time recovery codes, disable 2FA, or rotate recovery codes. |
+| `GET /api/showcase` | Public | Published showcase stories, newest first; hidden stories are omitted except to their owner (`hidden: true`). |
 | `POST /api/showcase` | Cookie | Publish a successful playground run (`title`, `prompt`, `continuation`, `params`). |
 | `DELETE /api/showcase/:id` | Cookie | Remove your own showcase story. |
+| `POST /api/showcase/:id/report` | Public (optional cookie) | Report a community story (`{ "reason" }`); 10/hour/IP, de-duplicated per reporter, official examples cannot be reported. |
+| `POST /api/showcase/:id/moderate` | `x-moderation-token` | Operator hook: `{ "action": "hide" \| "unhide" \| "dismiss_reports", "reason"? }`. |
 
-`/api/auth/*` and `/api/demo` use cookie sessions or the per-IP demo limiter; the cookie-authenticated routes return `401 not_authenticated` when signed out. `/api/demo` never stores prompts.
+`/api/auth/*` and `/api/demo` use cookie sessions or the per-IP demo limiter; the cookie-authenticated routes return `401 not_authenticated` when signed out. `/api/demo` never stores prompts. `POST /api/auth/login` answers `200 { "two_factor_required": true }` (no cookie) for a 2FA-enabled account until the request repeats with `code`.
 
 ### Generate a story
 

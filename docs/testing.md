@@ -21,13 +21,24 @@ temp directory and a mocked `fetch` for the model server and GitHub:
   concurrency (25 requests against a 5 RPM key admit exactly 5), per-key/playground/demo/tokenize
   buckets, 429 headers and `Retry-After`, credential failure budgets, scoped IP hashing and
   maintenance cleanup.
-- `db.test.ts` — fresh schema v2 guarantees (migration row, seeded reference rows, foreign keys,
-  `CHECK` constraints, snapshot on key delete) and legacy v1 → v2 migration (repairs, skipped
-  orphans, preserved official showcase rows, partial legacy database, rollback-safe re-run,
-  cascade after user deletion).
-- `proxy.test.ts` — edge proxy request ids, security headers and HSTS rules, HEAD/trailing-slash
-  handling, JSON 404/405 with `Allow`, CORS preflight, 411/413/415/400 framing guards, per-route
-  body caps and the static-asset matcher.
+- `db.test.ts` — fresh schema v3 guarantees (migration rows 2 and 3, seeded reference rows,
+  foreign keys, `CHECK` constraints, snapshot on key delete), legacy v1 → v3 migration (repairs,
+  skipped orphans, preserved official showcase rows, partial legacy database, rollback-safe
+  re-run, cascade after user deletion) and the incremental v2 → v3 migration (new columns,
+  `session_id` backfill, recovery/report tables, refusals for older-with-version-table and future
+  versions).
+- `proxy.test.ts` — edge proxy request ids, security headers and HSTS rules, static CSP parity
+  with `deploy/Caddyfile`, HEAD/trailing-slash handling, JSON 404/405 with `Allow`, CORS
+  preflight, 411/413/415/400 framing guards, per-route body caps (including 2FA, session, report
+  and moderation routes) and the static-asset matcher.
+- `two-factor.test.ts` — RFC 6238 SHA-1 test vectors, ±1 window and replay rejection, base32
+  secrets and otpauth URIs, AES-256-GCM encryption/tamper/key-rotation failure, recovery-code
+  formatting and hashing, and route-level flows: sanitized user-agent on signup,
+  password-gated setup, enrollment + one-time recovery codes, login challenge without a cookie,
+  5-wrong-code lockout and reset, single-use case-insensitive recovery codes, code rotation,
+  session list/revoke/revoke-others with cookie clearing, disable, report de-duplication/rate
+  limits/official protection and operator moderation (`hide`, `unhide`, `dismiss_reports`, token
+  and configuration errors).
 - `auth.test.ts` — signup/login/logout/me, session cookie flags, duplicate/wrong-type bodies,
   per-IP signup cap, login lockout and reset, expired-session cleanup, password-change throttle
   and session invalidation, atomic account deletion cascade and official-account protection.
@@ -60,7 +71,7 @@ The v0.2 suite covers:
 
 - **Rotation** — auth, ownership, `405` on GET, same key id, new secret differs, cleared `last_used_at`, history kept, old secret `401`, hash-only storage, revoked → `400 key_revoked`.
 - **Showcase** — public listing, publish validation and defaults, derived titles, param clamping, token recounting, `mine`, ordering, no `user_id`, owner-only delete, 25-story cap.
-- **Account** — rename trim/collapse and reflected author snapshots, password change (wrong, short, unchanged, other sessions signed out, current session kept), delete-account cascade across all five tables, email reuse.
+- **Account** — rename trim/collapse and reflected author snapshots, password change (wrong, short, unchanged, other sessions signed out, current session kept), delete-account cascade across every owned table, email reuse.
 - **CSV export** — auth, content type, filename, exact header and row contents, 429/demo/old exclusion, quoting and formula neutralisation, day windows, user isolation.
 - **Status stats** — counters increase with real traffic, 429s excluded, no prompts or emails exposed.
 - **Public pages** — `/status`, `/showcase`, `/changelog` render the real data.

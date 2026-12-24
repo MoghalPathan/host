@@ -25,11 +25,21 @@ QRIOSERA_UPSTREAM_URL=http://127.0.0.1:7860   # loopback, not the public URL
 DEMO_RATE_SALT=<long random string>
 QRIOSERA_DATA_DIR=/data                        # container path, bind-mounted
 GITHUB_TOKEN=                                  # optional: 5,000 req/h instead of 60
+TOTP_ENCRYPTION_KEY=<64 hex chars>             # optional: encrypts stored 2FA secrets at rest
+MODERATION_TOKEN=<long random string>          # optional: enables POST /api/showcase/:id/moderate
 ```
 
 `NEXT_PUBLIC_SITE_URL` drives metadata and the base URL in docs/dashboard snippets.
 `QRIOSERA_UPSTREAM_URL` must not point back at the public hostname: once the platform answers
 there, that would make the gateway call itself.
+
+`TOTP_ENCRYPTION_KEY` is the preferred key material for encrypting TOTP secrets at rest (the
+app derives an AES-256-GCM key with `sha256("qriosera-totp-secret-v1:" + material)` and falls
+back to `DEMO_RATE_SALT`, then `SESSION_SECRET`). Rotating it makes stored TOTP secrets
+unreadable; affected accounts sign in with a recovery code, then turn 2FA off and re-enroll.
+`MODERATION_TOKEN` enables the operator moderation hook (`x-moderation-token` header); when it
+is unset the route answers `503 moderation_unconfigured`. Generate both with
+`openssl rand -hex 32` and append them to `/opt/qriosera-platform/.env` (mode `600`).
 
 ## 2. Database
 
@@ -81,9 +91,10 @@ alert webhook/dead-man's-switch settings: [`deploy/README.md`](../deploy/README.
 ## Edge and releases
 
 Caddy adds baseline security headers on every route (HSTS with `includeSubDomains`,
-`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
-`Permissions-Policy` and `Cross-Origin-Opener-Policy`) and removes the `Server` header; see
-[`deploy/Caddyfile`](../deploy/Caddyfile).
+`Content-Security-Policy` with the same static policy the app's proxy sends, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`)
+and removes the `Server` header; see [`deploy/Caddyfile`](../deploy/Caddyfile). A test asserts
+the Caddy CSP line matches `src/lib/security-headers.ts` verbatim, so update both together.
 
 Both deploy paths tag each new platform image twice: `qriosera-platform:v<package.json version>`
 for audit and version rollback, plus `qriosera-platform:latest`, while the previously serving
@@ -127,9 +138,12 @@ After deploy:
 - `GET /v1/models` → one model
 - `GET /api/status` → upstream reachability
 - `GET /api/repo` → live repository snapshot
+- `curl -sI https://qriosera.duckdns.org/` → `content-security-policy` and the other security headers
 - `npm run smoke` → the production probe (`scripts/smoke.mjs`) checks the endpoints, OpenAPI
   version, docs, sitemap, robots and share image; the `Uptime` workflow runs it hourly.
 - Sign up, create a key, call `/v1/generations`.
+- Open Settings → turn on 2FA with an authenticator app, confirm a code, sign out and back in with a code; list and revoke a session.
+- Submit a report on a community story (or check `400 cannot_report_official` on an official one) and confirm `POST /api/showcase/:id/moderate` answers `503 moderation_unconfigured` if `MODERATION_TOKEN` is not set on that deployment.
 
 ## Upstream
 

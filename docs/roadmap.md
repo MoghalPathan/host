@@ -4,10 +4,10 @@ The beta is deliberately small. These are the known gaps, roughly in priority or
 
 ## Account
 
-- Password reset and email verification.
-- Session listing and remote sign-out (password changes already sign out other sessions).
+- Email-based password reset and email verification (needs an email provider).
 - Email change.
-- Optional 2FA.
+- Passkeys/WebAuthn as an alternative second factor.
+- "Sign out everywhere" from a lost device is covered by the active-session list; add a notification when a new device signs in.
 
 ## Keys and access
 
@@ -35,7 +35,7 @@ The beta is deliberately small. These are the known gaps, roughly in priority or
 
 ## Showcase
 
-- Reporting and moderation tools.
+- A moderator review queue UI on top of the existing report/moderation hooks (and an optional auto-hide threshold).
 - Editing a published story instead of removing and republishing.
 - Filters by model/settings.
 

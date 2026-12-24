@@ -47,12 +47,17 @@ Credential endpoints have their own failure budgets, stored in the same table an
 | Failed sign-ins per email | 10 | 15 min | `too_many_attempts` |
 | Accounts created per IP | 5 | 1 hour | `signup_rate_limited` |
 | Wrong current password per account | 5 | 15 min | `too_many_attempts` |
+| Wrong verification codes per account | 5 | 15 min | `too_many_attempts` |
+| Showcase reports per IP | 10 | 1 hour | `report_rate_limited` |
 
 - Sign-in checks both IP and email failure budgets before running the expensive scrypt verification. A successful sign-in clears the email budget but keeps the IP count; otherwise failures expire with the window.
 - Sign-up consumes a per-IP slot after parsing the body and before hashing the password or checking for duplicate emails.
-- Password change and account deletion check the per-account wrong-password budget before verifying; a successful check clears it.
+- Password change, account deletion and the 2FA management routes (setup, disable, recovery-code rotation) check the per-account wrong-password budget before verifying; a successful check clears it.
+- Two-factor sign-in checks the per-account TOTP failure budget (`totp_fail:<userId>`) before verifying the code. A wrong TOTP or recovery code records a failure; a valid code clears the budget. Deleting the account clears the bucket too.
+- Showcase reports consume a `showcase_report` per-IP bucket before the story lookup; the bucket is keyed by a salted, scoped IP hash.
+- TOTP replay protection is not a rate limit: a code can be accepted only for a time step later than `users.totp_last_step`.
 
-Limits are defined in `src/lib/rate-limit.ts` (`AUTH_LIMITS`) and `src/lib/model-info.ts` (`LIMITS`).
+Limits are defined in `src/lib/rate-limit.ts` (`AUTH_LIMITS`, `MODERATION_LIMITS`) and `src/lib/model-info.ts` (`LIMITS`).
 
 ## Headers
 
@@ -67,6 +72,6 @@ Credential 429s return the same `rate_limit_error` shape with `Retry-After` and 
 
 ## 429 body
 
-`error.code` is `rate_limit_exceeded`, `daily_quota_exceeded`, `demo_rate_limit_exceeded`, `signup_rate_limited` or `too_many_attempts`. Clients should sleep for at least `Retry-After`; a daily quota can be hours, so do not busy-retry.
+`error.code` is `rate_limit_exceeded`, `daily_quota_exceeded`, `demo_rate_limit_exceeded`, `signup_rate_limited`, `report_rate_limited` or `too_many_attempts`. Clients should sleep for at least `Retry-After`; a daily quota can be hours, so do not busy-retry.
 
-The implementation lives in `src/lib/rate-limit.ts`; the routes call `checkKeyRateLimits`, `checkAccountPlaygroundLimit`, `checkDemoRateLimit`, `checkTokenizeLimit` and the credential helpers. Expired events and sessions are cleaned up lazily every five minutes by `src/lib/maintenance.ts`.
+The implementation lives in `src/lib/rate-limit.ts`; the routes call `checkKeyRateLimits`, `checkAccountPlaygroundLimit`, `checkDemoRateLimit`, `checkTokenizeLimit`, `consumeShowcaseReportQuota` and the credential helpers (`checkLoginAllowed`, `consumeSignupQuota`, `checkPasswordAttempts`, `checkTotpAttempts`). Expired events and sessions are cleaned up lazily every five minutes by `src/lib/maintenance.ts`.
