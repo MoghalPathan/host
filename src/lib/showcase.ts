@@ -1,11 +1,13 @@
 // Showcase: opt-in publishing of successful playground runs to the public gallery.
 // Items store the prompt and continuation the user chose to publish; only the owner can delete them.
+// Sampling parameters are typed columns (max_new_tokens, temperature, top_k), not a JSON blob.
 
 import type { Client } from "@libsql/client";
 import { dbAll, dbGet, dbRun } from "./db";
 import type { AuthUser, ShowcaseItem, ShowcaseParams } from "./dto";
 import { ApiError, newId } from "./http";
 import { LIMITS, MODEL } from "./model-info";
+import { clampShowcaseParams } from "./showcase-params";
 import { countTokens } from "./tokenizer";
 
 export const SHOWCASE_MAX_PER_USER = 25;
@@ -23,49 +25,26 @@ interface ShowcaseRow {
   title: string;
   prompt: string;
   continuation: string;
-  params_json: string;
+  max_new_tokens: number;
+  temperature: number;
+  top_k: number;
   prompt_tokens: number;
   completion_tokens: number;
   created_at: number;
 }
 
-const DEFAULT_PARAMS: ShowcaseParams = {
-  max_new_tokens: LIMITS.defaultMaxNewTokens,
-  temperature: LIMITS.defaultTemperature,
-  top_k: LIMITS.defaultTopK,
-};
-
-function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function parseParams(raw: unknown): ShowcaseParams {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_PARAMS };
-  const obj = raw as Record<string, unknown>;
-  return {
-    max_new_tokens: Math.round(clampNumber(obj.max_new_tokens, 1, LIMITS.maxNewTokens, DEFAULT_PARAMS.max_new_tokens)),
-    temperature: Math.round(clampNumber(obj.temperature, LIMITS.minTemperature, LIMITS.maxTemperature, DEFAULT_PARAMS.temperature) * 100) / 100,
-    top_k: Math.round(clampNumber(obj.top_k, LIMITS.minTopK, LIMITS.maxTopK, DEFAULT_PARAMS.top_k)),
-  };
-}
-
-function safeParseParams(json: string): ShowcaseParams {
-  try {
-    return parseParams(JSON.parse(json));
-  } catch {
-    return { ...DEFAULT_PARAMS };
-  }
-}
-
 function toItem(row: ShowcaseRow, viewerId: string | null): ShowcaseItem {
+  const params: ShowcaseParams = clampShowcaseParams({
+    max_new_tokens: row.max_new_tokens,
+    temperature: row.temperature,
+    top_k: row.top_k,
+  });
   return {
     id: row.id,
     title: row.title,
     prompt: row.prompt,
     continuation: row.continuation,
-    params: safeParseParams(row.params_json),
+    params,
     prompt_tokens: Number(row.prompt_tokens ?? 0),
     completion_tokens: Number(row.completion_tokens ?? 0),
     author_name: row.author_name,
@@ -80,10 +59,10 @@ export async function listShowcase(db: Client, viewerId: string | null = null, l
   const limit = Math.min(Math.max(Math.floor(limitInput) || 60, 1), MAX_LIMIT);
   const rows = await dbAll<ShowcaseRow>(
     db,
-    `SELECT id, user_id, author_name, title, prompt, continuation, params_json,
-            prompt_tokens, completion_tokens, created_at
+    `SELECT id, user_id, author_name, title, prompt, continuation,
+            max_new_tokens, temperature, top_k, prompt_tokens, completion_tokens, created_at
        FROM showcase
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT ?`,
     [limit],
   );
@@ -146,8 +125,40 @@ export async function createShowcaseItem(db: Client, user: AuthUser, body: unkno
     );
   }
 
-  const countRow = await dbGet<{ c: number }>(db, "SELECT COUNT(*) AS c FROM showcase WHERE user_id = ?", [user.id]);
-  if (Number(countRow?.c ?? 0) >= SHOWCASE_MAX_PER_USER) {
+  const title = rawTitle || truncateChars(singleLine(rawPrompt), 58);
+  const params = clampShowcaseParams(raw.params);
+  const promptTokens = countTokens(rawPrompt);
+  const completionTokens = countTokens(continuation);
+  const id = newId("pub");
+  const now = Date.now();
+  const authorName = Array.from(user.name.trim() || "QrioSera user").slice(0, 60).join("");
+
+  // The cap is enforced inside the INSERT so concurrent publishes cannot exceed it.
+  const res = await dbRun(
+    db,
+    `INSERT INTO showcase
+       (id, user_id, author_name, title, prompt, continuation, max_new_tokens, temperature, top_k,
+        prompt_tokens, completion_tokens, created_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM showcase WHERE user_id = ?) < ?`,
+    [
+      id,
+      user.id,
+      authorName,
+      title,
+      rawPrompt,
+      continuation,
+      params.max_new_tokens,
+      params.temperature,
+      params.top_k,
+      promptTokens,
+      completionTokens,
+      now,
+      user.id,
+      SHOWCASE_MAX_PER_USER,
+    ],
+  );
+  if (res.rowsAffected === 0) {
     throw new ApiError(
       400,
       "invalid_request_error",
@@ -155,21 +166,6 @@ export async function createShowcaseItem(db: Client, user: AuthUser, body: unkno
       `You can publish up to ${SHOWCASE_MAX_PER_USER} stories. Remove one from the Showcase page before adding another.`,
     );
   }
-
-  const title = rawTitle || truncateChars(singleLine(rawPrompt), 58);
-  const params = parseParams(raw.params);
-  const promptTokens = countTokens(rawPrompt);
-  const completionTokens = countTokens(continuation);
-  const id = newId("pub");
-  const now = Date.now();
-  const authorName = user.name.trim() || "QrioSera user";
-
-  await dbRun(
-    db,
-    `INSERT INTO showcase (id, user_id, author_name, title, prompt, continuation, params_json, prompt_tokens, completion_tokens, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, user.id, authorName, title, rawPrompt, continuation, JSON.stringify(params), promptTokens, completionTokens, now],
-  );
 
   return {
     id,
@@ -193,8 +189,8 @@ export async function deleteShowcaseItem(db: Client, userId: string, id: string)
     userId,
   ]);
   if (!existing) return false;
-  await dbRun(db, "DELETE FROM showcase WHERE id = ? AND user_id = ?", [id, userId]);
-  return true;
+  const res = await dbRun(db, "DELETE FROM showcase WHERE id = ? AND user_id = ?", [id, userId]);
+  return res.rowsAffected > 0;
 }
 
 export const SHOWCASE_MODEL = MODEL.id;

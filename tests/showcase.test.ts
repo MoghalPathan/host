@@ -35,9 +35,9 @@ async function insertRaw(item: {
 }): Promise<void> {
   await dbRun(
     ctx.db,
-    `INSERT INTO showcase (id, user_id, author_name, title, prompt, continuation, params_json,
-                           prompt_tokens, completion_tokens, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO showcase (id, user_id, author_name, title, prompt, continuation,
+                           max_new_tokens, temperature, top_k, prompt_tokens, completion_tokens, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       item.id,
       item.userId,
@@ -45,7 +45,9 @@ async function insertRaw(item: {
       item.title,
       item.prompt,
       item.continuation,
-      JSON.stringify({ max_new_tokens: 100, temperature: 0.8, top_k: 40 }),
+      100,
+      0.8,
+      40,
       countTokens(item.prompt),
       countTokens(item.continuation),
       item.createdAt,
