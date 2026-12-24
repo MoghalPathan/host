@@ -1,9 +1,12 @@
 // Edge proxy tests: request ids, security headers, JSON 404/405, CORS preflight and body guards.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { config, proxy } from "../src/proxy";
+import { CONTENT_SECURITY_POLICY, contentSecurityPolicy } from "../src/lib/security-headers";
 
 const ORIGIN = "https://qriosera.test";
 
@@ -33,6 +36,38 @@ describe("proxy passthrough headers", () => {
     assert.match(res.headers.get("permissions-policy") ?? "", /camera=\(\)/);
     assert.equal(res.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(res.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+    assert.equal(res.headers.get("content-security-policy"), CONTENT_SECURITY_POLICY);
+
+    const api = proxy(req("/api/status"));
+    assert.equal(api.headers.get("content-security-policy"), CONTENT_SECURITY_POLICY);
+    const notFound = proxy(req("/api/nope"));
+    assert.equal(notFound.headers.get("content-security-policy"), CONTENT_SECURITY_POLICY);
+  });
+
+  it("ships a strict CSP built from explicit directives and keeps deploy/Caddyfile in sync", () => {
+    const directives = CONTENT_SECURITY_POLICY.split("; ").map((part) => part.trim());
+    assert.ok(directives.includes("default-src 'self'"));
+    assert.ok(directives.includes("base-uri 'self'"));
+    assert.ok(directives.includes("form-action 'self'"));
+    assert.ok(directives.includes("frame-ancestors 'none'"));
+    assert.ok(directives.includes("object-src 'none'"));
+    assert.ok(directives.includes("script-src 'self' 'unsafe-inline'"));
+    assert.ok(directives.includes("style-src 'self' 'unsafe-inline'"));
+    assert.ok(directives.includes("img-src 'self' data: blob:"));
+    assert.ok(directives.includes("font-src 'self'"));
+    assert.ok(directives.includes("connect-src 'self'"));
+    assert.ok(directives.includes("worker-src 'self' blob:"));
+    assert.equal(CONTENT_SECURITY_POLICY.includes("unsafe-eval"), false);
+    // Only development gets eval + websocket sources for React refresh and HMR.
+    assert.match(contentSecurityPolicy(true), /script-src 'self' 'unsafe-inline' 'unsafe-eval'/);
+    assert.match(contentSecurityPolicy(true), /connect-src 'self' ws: wss:/);
+
+    const caddyfile = fs.readFileSync(path.join(process.cwd(), "deploy", "Caddyfile"), "utf8");
+    const expectedLine = `Content-Security-Policy "${CONTENT_SECURITY_POLICY}"`;
+    assert.ok(
+      caddyfile.split(/\r?\n/).some((line) => line.trim() === expectedLine),
+      "deploy/Caddyfile must carry the same Content-Security-Policy header",
+    );
   });
 
   it("forwards the id on the internal request and only sets HSTS for HTTPS", () => {
@@ -56,6 +91,13 @@ describe("proxy passthrough headers", () => {
     assert.equal(proxy(req("/v1/tokenize")).headers.get("x-middleware-next"), "1");
     assert.equal(proxy(req("/api/account", { method: "PATCH" })).headers.get("x-middleware-next"), "1");
     assert.equal(proxy(req("/api/keys/key_123/rotate", { method: "POST" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/account/2fa/setup", { method: "POST" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/account/2fa/recovery-codes", { method: "POST" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/account/sessions")).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/account/sessions/revoke-others", { method: "POST" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/account/sessions/ses_abc", { method: "DELETE" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/showcase/pub_1/report", { method: "POST" })).headers.get("x-middleware-next"), "1");
+    assert.equal(proxy(req("/api/showcase/pub_1/moderate", { method: "POST" })).headers.get("x-middleware-next"), "1");
   });
 });
 
@@ -104,6 +146,12 @@ describe("API 404 and 405 envelopes", () => {
       ["GET", "/api/keys/key_1", "DELETE", false],
       ["DELETE", "/api/keys/key_1/revoke", "POST", false],
       ["GET", "/api/showcase/pub_1", "DELETE", false],
+      ["GET", "/api/showcase/pub_1/report", "POST", false],
+      ["DELETE", "/api/showcase/pub_1/moderate", "POST", false],
+      ["GET", "/api/account/2fa/setup", "POST", false],
+      ["POST", "/api/account/sessions", "GET, HEAD", false],
+      ["GET", "/api/account/sessions/revoke-others", "POST", false],
+      ["GET", "/api/account/sessions/ses_abc", "DELETE", false],
       ["OPTIONS", "/api/keys", "GET, HEAD, POST", false],
     ];
     for (const [method, path, allow, cors] of cases) {
@@ -174,6 +222,12 @@ describe("body framing guards", () => {
     assert.equal(pass("/api/showcase", "POST", 16_385).status, 413);
     assert.equal(pass("/api/keys", "POST", 8_192).headers.get("x-middleware-next"), "1");
     assert.equal(pass("/api/keys", "POST", 8_193).status, 413);
+    assert.equal(pass("/api/account/2fa/setup", "POST", 8_192).headers.get("x-middleware-next"), "1");
+    assert.equal(pass("/api/account/2fa/setup", "POST", 8_193).status, 413);
+    assert.equal(pass("/api/showcase/pub_1/report", "POST", 8_192).headers.get("x-middleware-next"), "1");
+    assert.equal(pass("/api/showcase/pub_1/report", "POST", 8_193).status, 413);
+    assert.equal(pass("/api/showcase/pub_1/moderate", "POST", 8_192).headers.get("x-middleware-next"), "1");
+    assert.equal(pass("/api/showcase/pub_1/moderate", "POST", 8_193).status, 413);
     // `application/*+json` is accepted.
     assert.equal(
       proxy(

@@ -18,14 +18,11 @@ import {
   normalizePath,
   type ApiRoutePolicy,
 } from "@/lib/route-policy";
+import { SECURITY_HEADERS, contentSecurityPolicy } from "@/lib/security-headers";
 
-const SECURITY_HEADERS: Record<string, string> = {
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-  "Cross-Origin-Opener-Policy": "same-origin",
-};
+// Inlined at build time: `next dev` gets a relaxed CSP (eval + websocket) while production
+// builds ship the strict policy that also appears in deploy/Caddyfile.
+const DEVELOPMENT = process.env.NODE_ENV === "development";
 
 function isHttps(req: NextRequest): boolean {
   const forwarded = req.headers.get("x-forwarded-proto");
@@ -34,9 +31,12 @@ function isHttps(req: NextRequest): boolean {
 }
 
 function securityHeaders(req: NextRequest): Record<string, string> {
+  const base = DEVELOPMENT
+    ? { ...SECURITY_HEADERS, "Content-Security-Policy": contentSecurityPolicy(true) }
+    : SECURITY_HEADERS;
   return isHttps(req)
-    ? { ...SECURITY_HEADERS, "Strict-Transport-Security": "max-age=31536000; includeSubDomains" }
-    : { ...SECURITY_HEADERS };
+    ? { ...base, "Strict-Transport-Security": "max-age=31536000; includeSubDomains" }
+    : { ...base };
 }
 
 interface EdgeProblem {
