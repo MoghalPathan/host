@@ -11,7 +11,7 @@ import { getBaseUrl } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Rate limits",
   description:
-    "QrioSera Platform rate limits: 20 requests per minute per API key, 2,000 requests per rolling 24 hours per account, response headers and backoff guidance.",
+    "QrioSera Platform rate limits: 20 generation requests per minute per API key, 120 tokenize requests per minute, 2,000 requests per rolling 24 hours per account, response headers and backoff guidance.",
 };
 
 export default async function RateLimitsPage() {
@@ -62,10 +62,10 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
       />
 
       <Callout tone="info" title="Free beta limits">
-        {LIMITS.requestsPerMinute} generation requests per minute per API key ·{" "}
-        {formatNumber(LIMITS.requestsPerDay)} generation requests per rolling 24 hours per account · up to{" "}
-        {LIMITS.maxActiveKeys} active keys · {LIMITS.maxNewTokens} output tokens and {LIMITS.maxPromptChars} prompt
-        characters per request.
+        {LIMITS.requestsPerMinute} generation requests per minute per API key · {LIMITS.tokenizePerMinute} tokenize
+        requests per minute per key · {formatNumber(LIMITS.requestsPerDay)} generation requests per rolling 24 hours
+        per account · up to {LIMITS.maxActiveKeys} active keys · {LIMITS.maxNewTokens} output tokens and{" "}
+        {LIMITS.maxPromptChars} prompt characters per request.
       </Callout>
 
       <h2 id="limits">Limits at a glance</h2>
@@ -124,10 +124,19 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
           </tr>
           <tr>
             <td>Tokenizer calls</td>
-            <td className="font-mono text-[12.5px]">Not counted</td>
-            <td>—</td>
+            <td className="font-mono text-[12.5px]">{LIMITS.tokenizePerMinute}</td>
+            <td>Sliding 60 seconds</td>
             <td>
-              <code>POST /v1/tokenize</code> is local and not rate-limited
+              Per API key — <code>POST /v1/tokenize</code> uses its own bucket and never consumes generation quota
+            </td>
+          </tr>
+          <tr>
+            <td>Credential failures</td>
+            <td className="font-mono text-[12.5px]">10 / 30</td>
+            <td>Rolling 15 minutes</td>
+            <td>
+              Failed sign-ins per email / per IP; 5 sign-ups per IP per hour; 5 wrong current passwords per account
+              per 15 minutes
             </td>
           </tr>
         </tbody>
@@ -137,24 +146,29 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
       <h2 id="counting">How requests are counted</h2>
       <ul>
         <li>
-          <strong>Sliding windows.</strong> A request counts from the moment it is logged until exactly one minute (or
-          24 hours) later — the window does not reset on the clock boundary.
+          <strong>Sliding windows, reserved atomically.</strong> A request reserves a slot when it is admitted and
+          counts until exactly one minute (or 24 hours) later — the window does not reset on the clock boundary.
+          Admission is a single conditional database insert, so concurrent requests cannot overshoot a limit.
         </li>
         <li>
           <strong>What counts.</strong> Every authenticated call to <code>/v1/generations</code> and every Playground
-          generation is logged as a request. That includes validation errors (<code>400</code>) and upstream failures
-          (<code>502</code>–<code>504</code>), because the request reached the gateway. Responses that are themselves{" "}
-          <code>429</code> are not counted, so retrying after a rate limit never extends it.
+          generation reserves slots before validation and before calling the model. That includes validation errors (
+          <code>400</code>) and upstream failures (<code>502</code>–<code>504</code>), because the request reached the
+          gateway. Rejected requests never reserve a slot, so retrying after a <code>429</code> never extends it;{" "}
+          <code>429</code> responses are also excluded from every usage view.
         </li>
         <li>
-          <strong>What doesn’t count.</strong> Rejected authentication (no or invalid key), the public demo, and{" "}
-          <code>POST /v1/tokenize</code>. Demo usage has its own separate per-IP counter and never touches account
-          quotas.
+          <strong>What doesn’t count.</strong> Rejected authentication (no or invalid key), tokenization and the public
+          demo. Each has its own separate counter and never touches account generation quotas.
         </li>
         <li>
           <strong>Two limits apply at once.</strong> Each API key has its own {LIMITS.requestsPerMinute} RPM bucket, and
           all of your keys plus Playground calls share the {formatNumber(LIMITS.requestsPerDay)} requests/24h account
-          quota. A request must satisfy both to run.
+          quota. A request must satisfy both to run; if the second bucket is full, the first reservation is released.
+        </li>
+        <li>
+          <strong>Credential budgets.</strong> Sign-in failures are counted per IP and per email hash, sign-ups per IP
+          and wrong current passwords per account. Raw IPs and emails are never stored — only salted hashes.
         </li>
       </ul>
 
@@ -220,6 +234,14 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
         <li>
           <code>daily_quota_exceeded</code> — the {formatNumber(LIMITS.requestsPerDay)} requests/24h account quota.
           <code>Retry-After</code> can be hours; don’t busy-retry.
+        </li>
+        <li>
+          <code>demo_rate_limit_exceeded</code> — the public landing-page demo used its {LIMITS.demo.requests} tries
+          for the current 5 minutes (per hashed IP).
+        </li>
+        <li>
+          <code>signup_rate_limited</code> / <code>too_many_attempts</code> — credential endpoints only: too many
+          accounts created from one IP, or too many failed sign-ins / wrong current passwords.
         </li>
       </ul>
       <p>Sleep for at least <code>Retry-After</code> seconds before trying again. A small retry loop:</p>

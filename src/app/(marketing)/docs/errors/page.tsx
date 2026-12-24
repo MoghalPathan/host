@@ -84,14 +84,40 @@ export default function ErrorsPage() {
             <td>
               <code>invalid_request_error</code>
             </td>
-            <td>Resource not found (dashboard endpoints, for example revoking an unknown key id).</td>
+            <td>
+              Unknown API path (returned by the edge proxy) or a resource not found (for example revoking an unknown
+              key id).
+            </td>
+          </tr>
+          <tr>
+            <td className="font-mono text-[12.5px]">405</td>
+            <td>
+              <code>invalid_request_error</code>
+            </td>
+            <td>
+              Method not allowed for this path. The response includes an <code>Allow</code> header listing valid
+              methods.
+            </td>
           </tr>
           <tr>
             <td className="font-mono text-[12.5px]">409</td>
             <td>
               <code>invalid_request_error</code>
             </td>
-            <td>Conflict — an account with this email already exists (sign-up only).</td>
+            <td>
+              Conflict — an account with this email already exists, or a key was changed by another request (
+              <code>key_conflict</code>).
+            </td>
+          </tr>
+          <tr>
+            <td className="font-mono text-[12.5px]">411</td>
+            <td>
+              <code>invalid_request_error</code>
+            </td>
+            <td>
+              Request body was sent chunked (<code>Transfer-Encoding: chunked</code>) without a{" "}
+              <code>Content-Length</code>. Send a fixed-length JSON body.
+            </td>
           </tr>
           <tr>
             <td className="font-mono text-[12.5px]">413</td>
@@ -99,7 +125,18 @@ export default function ErrorsPage() {
               <code>invalid_request_error</code>
             </td>
             <td>
-              Request body is larger than the cap (32 KB for generations, 64 KB for tokenize).
+              Request body is larger than the route cap: 32 KB for generations, playground, demo and auth; 64 KB for
+              tokenize; 16 KB for showcase publishing; 8 KB for account and key management.
+            </td>
+          </tr>
+          <tr>
+            <td className="font-mono text-[12.5px]">415</td>
+            <td>
+              <code>invalid_request_error</code>
+            </td>
+            <td>
+              A non-empty body was sent without <code>Content-Type: application/json</code> (or{" "}
+              <code>application/*+json</code>).
             </td>
           </tr>
           <tr>
@@ -211,8 +248,52 @@ export default function ErrorsPage() {
               <code>payload_too_large</code>
             </td>
             <td>413</td>
-            <td>Body exceeds the size cap.</td>
+            <td>Body exceeds the size cap (32 KB for generations, 64 KB for tokenize).</td>
             <td>Shorten the payload.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>unsupported_media_type</code>
+            </td>
+            <td>415</td>
+            <td>The body was not sent as JSON.</td>
+            <td>
+              Send <code>Content-Type: application/json</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>length_required</code>
+            </td>
+            <td>411</td>
+            <td>The body was sent chunked without a <code>Content-Length</code>.</td>
+            <td>Send a fixed-length body.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_content_length</code>
+            </td>
+            <td>400</td>
+            <td>The <code>Content-Length</code> header is not a non-negative integer.</td>
+            <td>Fix the header.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>method_not_allowed</code>
+            </td>
+            <td>405</td>
+            <td>This route does not accept the HTTP method.</td>
+            <td>
+              Use a method from the <code>Allow</code> header.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>not_found</code>
+            </td>
+            <td>404</td>
+            <td>No API endpoint matches this path.</td>
+            <td>Check the path against the documentation.</td>
           </tr>
           <tr>
             <td>
@@ -238,7 +319,8 @@ export default function ErrorsPage() {
             </td>
             <td>429</td>
             <td>
-              The key (or account) used its {LIMITS.requestsPerMinute} requests in the last 60 seconds.
+              The key (or account) used its {LIMITS.requestsPerMinute} generation requests (or{" "}
+              {LIMITS.tokenizePerMinute} tokenize requests) in the last 60 seconds.
             </td>
             <td>
               Sleep for <code>Retry-After</code> seconds.
@@ -394,6 +476,37 @@ export default function ErrorsPage() {
           </tr>
           <tr>
             <td>
+              <code>key_conflict</code>
+            </td>
+            <td>409</td>
+            <td>Another request rotated or revoked the key first; reload and try again.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>too_many_attempts</code>
+            </td>
+            <td>429</td>
+            <td>
+              Too many failed sign-ins (per IP or per email) or wrong current passwords (per account). Honour{" "}
+              <code>Retry-After</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>signup_rate_limited</code>
+            </td>
+            <td>429</td>
+            <td>More than 5 accounts were created from this IP in the last hour.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>protected_account</code>
+            </td>
+            <td>400</td>
+            <td>The reserved official account cannot be modified or deleted.</td>
+          </tr>
+          <tr>
+            <td>
               <code>invalid_body</code>, <code>invalid_action</code>
             </td>
             <td>400</td>
@@ -447,8 +560,9 @@ export default function ErrorsPage() {
           <code>Retry-After</code> seconds; for <code>daily_quota_exceeded</code>, stop retrying until the window rolls.
         </li>
         <li>
-          <strong>Don’t retry</strong> <code>400</code>, <code>401</code>, <code>413</code> or <code>422</code> unchanged
-          — the same request will fail the same way. Fix the payload or the key first.
+          <strong>Don’t retry</strong> <code>400</code>, <code>401</code>, <code>405</code>, <code>409</code>,{" "}
+          <code>411</code>, <code>413</code>, <code>415</code> or <code>422</code> unchanged — the same request will
+          fail the same way. Fix the payload, headers or the key first.
         </li>
         <li>
           <strong>Generation is not idempotent.</strong> Sampling is random, so a retried request produces a different

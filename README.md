@@ -85,7 +85,7 @@ Base URL: `NEXT_PUBLIC_SITE_URL` (or the origin you deployed to). All `/v1` endp
 | Method & path | Auth | Description |
 | --- | --- | --- |
 | `POST /v1/generations` | `Authorization: Bearer qs_live_…` | Continue a story prompt. Returns the **continuation** plus usage. |
-| `POST /v1/tokenize` | Bearer key | Tokenize text with the model's exact byte-level BPE tokenizer. Not rate-limited or logged. |
+| `POST /v1/tokenize` | Bearer key | Tokenize text with the model's exact byte-level BPE tokenizer. 120 requests/min per key (separate bucket); not logged. |
 | `GET /v1/models` | Public | Model catalog entry and capabilities. |
 | `GET /v1/openapi.json` | Public | OpenAPI 3.1 description generated from the same constants the routes enforce. |
 | `GET /api/health` | Public | Platform liveness probe. |
@@ -141,6 +141,8 @@ curl "$BASE_URL/v1/generations" \
 
 Response headers include `x-ratelimit-limit-requests`, `x-ratelimit-remaining-requests`, `x-ratelimit-reset-requests` and `x-request-id`. `finish_reason` is `"eos"` when the model stopped on its own, `"length"` when it hit `max_new_tokens`.
 
+The edge proxy (`src/proxy.ts`) answers unknown `/api/*` and `/v1/*` paths with JSON `404`, unsupported methods with JSON `405` + `Allow`, chunked bodies with `411`, oversized bodies with `413` and non-empty bodies without a JSON `Content-Type` with `415`. Every response carries a server-generated `x-request-id` (`req_…`, or the generation id `gen_…`) and baseline security headers.
+
 ### Tokenize
 
 ```bash
@@ -168,7 +170,13 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 | --- | --- |
 | Generation requests | 20 per minute per API key (Playground without a key: per account) |
 | Account quota | 2,000 requests per rolling 24 hours, shared across keys, API and Playground |
+| Tokenize requests | 120 per minute per API key (separate bucket, no generation quota) |
 | Public landing demo | 6 requests per rolling 5 minutes per hashed IP |
+| Sign-in failures | 30 per 15 minutes per IP, 10 per 15 minutes per email |
+| Sign-ups | 5 per hour per IP |
+| Wrong current password | 5 per 15 minutes per account |
+
+All request limits are enforced atomically as sliding-window reservations in `rate_limit_events`, so concurrent requests cannot overshoot them and rejected requests never extend their own window. Failure budgets for sign-in, sign-up and password checks use the same table with salted, scoped hashes of IPs and emails.
 | Active API keys | 10 per account (revoked keys don't count) |
 | Showcase stories | 25 per account (title ≤ 70 chars, prompt ≤ 500, continuation ≤ 4,000; published on purpose) |
 | Account name | 1–60 characters |
@@ -177,15 +185,16 @@ Full status-code and error-code tables live in the app at `/docs/errors`; rate-l
 | `temperature` | 0.1–1.5, default 0.8 |
 | `top_k` | Integer 1–200, default 40 |
 | Upstream timeout | 100 s (gateway retries once on transient transport errors; timeouts are never retried) |
-| Request body | 32 KB generations, 64 KB tokenize |
+| Request body | 8 KB account/keys, 16 KB showcase, 32 KB auth/generations/playground/demo, 64 KB tokenize; JSON `Content-Type` and `Content-Length` required |
 
 - API keys have the form `qs_live_` + 32 base64url characters. Only a SHA-256 hash is stored; the dashboard shows `prefix••••last4` after the one-time reveal.
 - Every authenticated generation (API or Playground) is written to `request_logs`, including validation errors (`400`) and upstream failures (`502`–`504`).
-- `429` responses are logged for window accounting but **excluded from every rate-limit window and every usage view** (totals, charts, per-key breakdown, recent requests), so retrying after a limit never extends it.
-- Rotating a key keeps its id, name and history but replaces the stored hash; the old secret returns `401 invalid_api_key` immediately. Revoked keys cannot be rotated (`400 key_revoked`).
-- Deleting a revoked key keeps its historical requests in totals and recent logs, labelled **Deleted key**.
-- Showcase stories are opt-in copies of generated runs; they store the author name snapshot at publish time and are removed with the account or by their owner. The public demo never stores prompts.
-- Deleting an account removes its users row plus its sessions, API keys, request logs and showcase stories in one cascade; the email becomes available again.
+- Rejected requests never reserve a rate-limit slot, and `429` rows are **excluded from every usage view** (totals, charts, per-key breakdown, recent requests), so retrying after a limit never extends it.
+- Rotating a key keeps its id, name and history but replaces the stored hash; the old secret returns `401 invalid_api_key` immediately. Revoked keys cannot be rotated (`400 key_revoked`); a concurrent change returns `409 key_conflict`.
+- Deleting a revoked key keeps its historical requests in totals and recent logs: the foreign key nulls `key_id` while the stored `key_name`/`key_prefix` snapshot preserves the key's label.
+- Showcase stories are opt-in copies of generated runs; they store the author name snapshot and typed sampling parameters, and are removed with the account or by their owner. Official examples are owned by the reserved `official` account. The public demo never stores prompts.
+- Deleting an account removes its rate-limit buckets plus its users row, and foreign-key cascades remove its sessions, API keys, request logs and showcase stories; the email becomes available again.
+- Expired rate-limit events, sessions and request logs older than 180 days are cleaned up lazily every five minutes (`src/lib/maintenance.ts`).
 - Playground requests use the selected owned active key, or the newest active key when none is selected, or are attributed to the account (`No key`) when none exists.
 
 ## Project structure
@@ -206,16 +215,23 @@ src/
                           landing demo, auth, playground (publish to showcase),
                           dashboard shell/key manager/usage chart/settings,
                           Mission Control board, showcase gallery, docs
+  proxy.ts                Edge proxy: request ids, security headers, CORS preflight,
+                          API 404/405 and body framing guards
   lib/
     auth.ts               scrypt passwords, sessions, cookie helpers
     keys.ts               Key creation, hashing, listing, rotate/revoke/delete
     showcase.ts           Opt-in showcase publishing, listing and owner delete
+    showcase-params.ts    Shared showcase parameter parsing + clamping
     gateway.ts            Validation, upstream call/retry, health check
-    usage.ts              Rate limits, logging, usage aggregation
+    rate-limit.ts         Atomic sliding-window limiters + credential abuse budgets
+    maintenance.ts        Throttled cleanup of expired events, sessions and old logs
+    route-policy.ts       Method/CORS/body-cap table for every /api and /v1 route
+    request-id.ts         Server-side request id generation
+    usage.ts              Request logging, usage aggregation, CSV export data
     github.ts             Live QrioSera repository data (cached, degrades gracefully)
     openapi.ts            OpenAPI 3.1 document builder (tested, used by /v1/openapi.json)
     tokenizer.ts + tokenizer/{vocab,merges}.json
-    db.ts                 libSQL client + idempotent schema
+    db.ts                 libSQL client + versioned schema, migration and query helpers
     model-info.ts         Single source of truth for model card + limits
 tests/
   *.test.ts               Unit + route integration tests (npm test)
@@ -239,7 +255,7 @@ scripts/
   smoke.mjs               Production smoke / uptime probe (npm run smoke)
 ```
 
-The DB schema is created idempotently on first use: `users`, `sessions`, `api_keys`, `request_logs`, `showcase` (plus indexes) — no separate migration step.
+The database schema is versioned in `schema_migrations` and applied idempotently on first use (version 2: `log_sources`, `users`, `sessions`, `api_keys`, `request_logs`, `showcase`, `rate_limit_events` with foreign keys, `CHECK` constraints and indexes). An existing v1 database is migrated once in a transaction — repairs and snapshots included — with rollback on failure; there is no separate migration command. See `docs/database.md`.
 
 ## Running at qriosera.duckdns.org
 
@@ -277,7 +293,7 @@ qriosera.duckdns.org is the supported and verified target. A plain Node.js host 
 - **GitHub integration:** `/model`, `/api/repo` and the changelog activity panel read the public `MoghalPathan/QrioSera` repository through the GitHub API, cached for 30 minutes. Without `GITHUB_TOKEN` the unauthenticated budget is 60 requests/hour; if the API is unavailable the pages fall back to static model facts instead of stale commit data.
 - **Model scope:** QrioSera-1 is a small story-continuation model. It writes simple children's stories and is not a general-purpose assistant.
 - **Beta friction:** there is no password reset, email verification, email change, billing, or team/org support yet. Accounts and keys are single-user. Changing a password requires the current one and signs out every other session; deleting an account requires the current password and removes all of its data.
-- **Rate limiting** uses libSQL request logs and is enforced per key/account; the demo limiter uses a salted SHA-256 of the client IP (`x-forwarded-for` behind a proxy) stored in the database.
+- **Rate limiting** uses atomic sliding-window reservations in `rate_limit_events`, enforced per key/account/tokenize key and per salted client IP hash for the demo (`x-forwarded-for` behind a proxy); credential endpoints have their own failure budgets. See `docs/rate-limits.md`.
 - **Local dev over HTTP:** the session cookie is marked `Secure` only when the request arrives over HTTPS, so localhost login works out of the box.
 
 ## License
