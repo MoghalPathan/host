@@ -9,7 +9,7 @@ import { formatRelativeTime } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Changelog",
   description:
-    "What shipped on QrioSera Platform, release by release: host operations, backups, monitoring and the deploy workflow, the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
+    "What shipped on QrioSera Platform, release by release: the edge proxy, schema v2 migration and atomic rate limits, host operations, backups, monitoring and the deploy workflow, the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
 };
 
 interface Release {
@@ -22,6 +22,42 @@ interface Release {
 }
 
 const RELEASES: Release[] = [
+  {
+    version: "0.4.0",
+    date: "2026-12-24",
+    name: "Flight rules",
+    summary:
+      "Production hardening: an edge proxy with request ids, security headers and JSON API guards; a versioned schema v2 with a transactional migration; atomic sliding-window rate limits and credential abuse budgets; and lazy maintenance cleanup.",
+    tags: ["Security", "Database", "Rate limits", "Edge"],
+    groups: [
+      {
+        heading: "Edge proxy",
+        items: [
+          "src/proxy.ts runs on every page and API request except Next assets: it mints a server-generated req_<24 hex> x-request-id, forwards it to handlers, adds baseline security headers (plus HSTS over HTTPS) and applies one shared route policy table.",
+          "Unknown /api/* and /v1/* paths return JSON 404 not_found; unsupported methods return JSON 405 method_not_allowed with an Allow header (HEAD allowed wherever GET is); CORS preflight for /v1/* and /api/repo is answered centrally with 204.",
+          "Body framing at the edge: chunked bodies are 411 length_required, malformed lengths are 400 invalid_content_length, per-route caps return 413 payload_too_large (8 KB account/keys, 16 KB showcase, 32 KB auth/generations/playground/demo, 64 KB tokenize) and non-empty bodies without a JSON Content-Type return 415 unsupported_media_type.",
+        ],
+      },
+      {
+        heading: "Database",
+        items: [
+          "Schema v2: schema_migrations, log_sources, a reserved official account that owns the seeded showcase rows and cannot sign in or be deleted, real foreign keys with cascade and set-null actions, CHECK constraints, typed showcase sampling columns replacing params_json, and key name/prefix snapshots on request_logs.",
+          "Existing v1 databases migrate once in a transaction: rows are repaired and copied, orphaned or blank showcase rows are skipped, legacy tables are dropped, PRAGMA foreign_key_check must pass and any failure rolls back leaving v1 untouched.",
+          "WAL journal mode, busy_timeout = 5000 and PRAGMA foreign_keys = ON on every connection.",
+        ],
+      },
+      {
+        heading: "Rate limits and auth",
+        items: [
+          "Rate limiting moved from log counting to atomic sliding-window reservations in rate_limit_events, so concurrent requests cannot overshoot and rejected requests never extend their window; multi-bucket admission rolls back earlier slots when a later bucket is full.",
+          "New separate tokenize budget of 120 requests per minute per API key; the x-ratelimit-remaining-requests header now reports remaining slots without the old off-by-one subtraction.",
+          "Credential abuse budgets: failed sign-ins per IP (30 / 15 min) and per email (10 / 15 min), sign-ups per IP (5 / hour) and wrong current passwords per account (5 / 15 min), keyed by salted scoped hashes.",
+          "Key creation enforces the 10-active-key cap atomically; rotation is compare-and-swap and returns 409 key_conflict on a concurrent change; account deletion removes rate-limit buckets and cascades through every owned table in one batch.",
+          "Lazy maintenance every five minutes deletes expired rate-limit events, expired sessions and request logs older than 180 days.",
+        ],
+      },
+    ],
+  },
   {
     version: "0.3.3",
     date: "2026-12-23",

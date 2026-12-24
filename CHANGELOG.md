@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.4.0 — 2026-12-24
+
+Production hardening: an edge proxy for request identity, security headers and API guards; a normalised schema v2 with a transactional migration from v1; atomic sliding-window rate limits with credential abuse budgets; and lazy maintenance cleanup.
+
+### Added
+
+- **Edge proxy** (`src/proxy.ts`): runs on every page and API request except Next assets. It mints a server-generated `req_<24 hex>` request id, forwards it to handlers, sets baseline security headers (plus HSTS over HTTPS) and applies a shared route policy (`src/lib/route-policy.ts`): JSON `404 not_found` for unknown `/api/*` and `/v1/*` paths, JSON `405 method_not_allowed` with `Allow` for unsupported methods (`HEAD` implied by `GET`), central `204` CORS preflight for `/v1/*` and `/api/repo`, `411 length_required` for chunked bodies, `400 invalid_content_length` for malformed lengths, `413 payload_too_large` per route (8 KB account/keys, 16 KB showcase, 32 KB auth/generations/playground/demo, 64 KB tokenize), and `415 unsupported_media_type` for non-empty bodies without a JSON `Content-Type`. `experimental.proxyClientMaxBodySize` is 128 KB.
+- **Schema v2** (`src/lib/db.ts`): `schema_migrations`, `log_sources`, reserved `official` user (random discarded scrypt hash, undeletable), foreign keys with cascade/set-null actions, `CHECK` constraints, typed showcase parameters (`max_new_tokens`, `temperature`, `top_k` replacing `params_json`), `key_name`/`key_prefix` snapshots on `request_logs`, WAL + `busy_timeout = 5000`, and the new `rate_limit_events` table.
+- **Transactional v1 → v2 migration**: renames legacy tables, creates v2, repairs and copies valid rows (email/name/prefix/status/token/latency clamping, unknown sources to `demo`, orphan user to anonymous, dangling keys to `NULL` with snapshot copy, showcase `params_json` parsing/clamping, skipping blank or orphaned showcase rows), drops legacy tables, runs `PRAGMA foreign_key_check` and records the migration; any failure rolls back leaving v1 intact.
+- **Atomic rate limiting** (`src/lib/rate-limit.ts`): sliding-window slots are reserved with one conditional `INSERT ... SELECT ... WHERE count < limit` into `rate_limit_events`, so concurrent requests cannot overshoot. Multi-bucket admission shares an `event_id` and releases earlier buckets if a later one is full. `remaining` already excludes the admitted request. New per-key tokenize bucket (`LIMITS.tokenizePerMinute = 120`, separate from generation quota).
+- **Credential abuse budgets** in `AUTH_LIMITS`: failed sign-ins per IP (30 / 15 min) and per email (10 / 15 min), sign-ups per IP (5 / hour), wrong current password per account (5 / 15 min). Buckets use salted, scoped SHA-256 hashes of IPs and emails, never raw values. Sign-in checks budgets before scrypt verification; success clears the account failure budget.
+- **Maintenance** (`src/lib/maintenance.ts`): throttled lazy cleanup (once per 5 minutes per process) of expired `rate_limit_events`, expired sessions and `request_logs` older than 180 days.
+- **Docs**: new `docs/database.md`, `docs/rate-limits.md`, `docs/security.md` and `docs/architecture.md` content covering schema v2, migration, atomic limits, abuse budgets, the proxy and maintenance; `/docs/rate-limits`, `/docs/errors` and README updated with the new limits and edge error codes.
+
+### Changed
+
+- **Keys** (`src/lib/keys.ts`): the 10-active-key cap is enforced inside the `INSERT ... SELECT ... WHERE`, rotation is a compare-and-swap on the previous `key_hash` (`409 key_conflict` on a concurrent change), and a second revoke re-reads the first timestamp.
+- **Showcase** (`src/lib/showcase.ts`, `src/lib/showcase-params.ts`): typed parameter columns, shared param parsing/clamping, code-point text truncation and an atomic publish-cap insert.
+- **Auth** (`src/lib/auth.ts`): expired sessions are deleted on sight and pruned on session creation; password changes update the hash and delete other sessions in one batch; account deletion removes the account's rate-limit buckets plus the user row in one batch (cascades clean up sessions, keys, logs and showcase) and refuses the reserved `official` account.
+- **Usage** (`src/lib/usage.ts`): request logs store key name/prefix snapshots; usage and export read `COALESCE(live key, snapshot)` so deleting a key preserves its name instead of showing a placeholder; 429 rows remain excluded from every usage view.
+- **Routes**: generation, playground, demo, tokenize, login, signup and account routes use the new limiters and snapshot fields; `readJsonBody` returns `415 unsupported_media_type` for non-JSON bodies; CORS preflight advertises `GET, HEAD, POST, OPTIONS`.
+- **Dashboard**: usage and overview views treat snapshot key names as a real key label when `key_id` is null.
+
+### Fixed
+
+- Rate-limit admission could overshoot under concurrent requests and the `x-ratelimit-remaining-requests` header was off by one (it subtracted the current request a second time).
+- Rejected requests no longer reserve or extend any rate-limit window.
+- Deleting a key no longer makes its request history show a generic **Deleted key** label.
+
+### Verified
+
+- `npm test` (128/128), `npx tsc --noEmit`, `npm run lint` and `npm run build` pass; `next start` smoke checks confirm request ids, security headers, JSON 404/405, CORS preflight, 411, 413 and 415 responses.
+
 ## 0.3.3 — 2026-12-23
 
 Ground support: the passing Dependabot updates adopted into `main`, Actions on checkout/setup-node v7 and an extra Uptime trigger so probe edits are tested on push.
