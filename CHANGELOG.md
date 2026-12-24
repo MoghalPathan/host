@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.0 — 2026-12-24
+
+Flight deck safety: optional TOTP two-factor authentication with one-time recovery codes, an active-session list with remote sign-out, showcase reporting and operator moderation hooks, and a static Content-Security-Policy at both the proxy and Caddy.
+
+### Added
+
+- **Two-factor authentication** (`src/lib/totp.ts`, `src/lib/two-factor.ts`): RFC 6238 TOTP (SHA-1, 6 digits, 30-second steps, ±1 step window) with a replay guard on `users.totp_last_step`. Secrets are encrypted at rest with AES-256-GCM (`v1:<iv>:<tag>:<ciphertext>`) keyed by `TOTP_ENCRYPTION_KEY` (falling back to `DEMO_RATE_SALT`). Ten single-use recovery codes (`XXXX-XXXX-XXXX` from a 30-symbol unambiguous alphabet) are stored as unsalted SHA-256 hashes and shown once; a consumed TOTP time step is claimed with a conditional `UPDATE`, and each recovery code is marked used atomically.
+- **Two-factor routes** under `/api/account/2fa`: `POST setup` (password re-auth; returns `secret`, `otpauth_uri` and a `qr_data_url` PNG from the new `qrcode` dependency), `POST confirm` (`{ code }`; enables 2FA and returns the recovery codes), `POST disable` (`{ password }`; removes the secret and all recovery codes) and `POST recovery-codes` (`{ password }`; rotates all codes). Wrong passwords share the per-account password-attempt budget (`5 / 15 min`).
+- **Two-step login**: `POST /api/auth/login` verifies the password first. Accounts with 2FA enabled and no `code` receive `200 { two_factor_required: true }` with no session cookie; a 6-digit TOTP or a recovery code completes sign-in. Wrong codes return `401 invalid_verification_code` and consume a per-account TOTP failure budget (`5 / 15 min`, `429 too_many_attempts`); a valid code clears it. `AuthScreen` gained a verification-code step.
+- **Active sessions**: `sessions.session_id` (`ses_` + 24 hex, unique, backfilled for existing rows) and `sessions.user_agent` (control characters stripped, ≤ 200 chars) are recorded on sign-in. `GET /api/account/sessions` lists unexpired sessions with the current one flagged; `DELETE /api/account/sessions/:id` revokes one (clearing the cookie when it is the current one); `POST /api/account/sessions/revoke-others` signs out every other session. Settings shows the session list with per-session and bulk sign-out.
+- **Showcase moderation**: `showcase.hidden_at` / `hidden_reason`; hidden stories disappear from public listings while their owner still sees them flagged `hidden: true`. `POST /api/showcase/:id/report` (`{ reason }`, 1–300 chars, optional session, `10 / hour / IP` rate limit, idempotent per reporter while a report is open; official examples cannot be reported) and `POST /api/showcase/:id/moderate` (`x-moderation-token` compared in constant time to `MODERATION_TOKEN`, actions `hide`, `unhide`, `dismiss_reports`; `503 moderation_unconfigured` when unset, `401 invalid_moderation_token` when wrong). Reports resolve as `hidden` or `dismissed`. The gallery gained a Report form and a hidden banner.
+- **Content-Security-Policy**: `src/lib/security-headers.ts` defines one static policy (`default-src 'self'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `script-src 'self' 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `font-src 'self'`, `connect-src 'self'`, `manifest-src 'self'`, `media-src 'self'`, `worker-src 'self' blob:`) sent by `src/proxy.ts` and mirrored verbatim in `deploy/Caddyfile`. Development adds `'unsafe-eval'` and websocket sources for React refresh/HMR; a test asserts Caddyfile parity.
+- **Schema v3** (`src/lib/db.ts`, migration `two_factor_sessions_moderation`): `users.totp_secret` / `totp_enabled_at` / `totp_last_step`, `sessions.session_id` / `user_agent`, `showcase.hidden_at` / `hidden_reason`, plus `user_recovery_codes` and `showcase_reports` tables and indexes. Existing v2 databases upgrade in one transaction with session ids backfilled; v1 databases migrate straight to v3 inside the same legacy transaction. Migration history now records both versions `2` and `3`.
+- **Environment**: optional `TOTP_ENCRYPTION_KEY` and `MODERATION_TOKEN` documented in `deploy/.env.example`, `docs/deployment.md` and `deploy/README.md`.
+- **Docs**: new `docs/decisions/0016-static-csp.md` and `docs/decisions/0017-two-factor-sessions-and-moderation.md`; `docs/auth.md`, `docs/security.md`, `docs/database.md`, `docs/rate-limits.md`, `docs/http-api.md`, `docs/features.md`, `docs/roadmap.md`, `/docs/errors` and `/docs/rate-limits` updated.
+
+### Changed
+
+- `createSession` records the sanitized `User-Agent` and returns the public session id; login and signup pass the request's user agent.
+- Account deletion also clears the account's `totp_fail:<userId>` bucket, and `deleteAccount` / `verifyAccountPassword` share the password-attempt budget helper.
+- `AUTH_LIMITS.totpFailuresPerUser` (`5 / 15 min`) and `MODERATION_LIMITS.showcaseReportsPerIp` (`10 / hour`) added to `src/lib/rate-limit.ts`.
+- Route policy table gains `account_2fa_*`, `account_sessions*`, `showcase_report` and `showcase_moderate` entries (`8 KB` body cap, `revoke-others` matched before `sessions/:id`).
+- `ShowcaseItem` now carries `hidden`; `GET /api/showcase` filters hidden stories for everyone except their owner.
+
+### Verified
+
+- `npm test` (147/147, including RFC 6238 vectors, encryption round-trips, replay/failure-budget/recovery-code flows, session revocation, moderation hooks and Caddyfile CSP parity), `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+
 ## 0.4.0 — 2026-12-24
 
 Production hardening: an edge proxy for request identity, security headers and API guards; a normalised schema v2 with a transactional migration from v1; atomic sliding-window rate limits with credential abuse budgets; and lazy maintenance cleanup.

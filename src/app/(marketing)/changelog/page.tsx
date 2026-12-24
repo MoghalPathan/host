@@ -9,7 +9,7 @@ import { formatRelativeTime } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Changelog",
   description:
-    "What shipped on QrioSera Platform, release by release: the edge proxy, schema v2 migration and atomic rate limits, host operations, backups, monitoring and the deploy workflow, the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
+    "What shipped on QrioSera Platform, release by release: TOTP two-factor authentication, active sessions, showcase reporting and moderation hooks, a static Content-Security-Policy, the edge proxy, schema v2/v3 migrations and atomic rate limits, host operations, backups, monitoring and the deploy workflow, the DuckDNS deployment and OpenAPI spec, the Mission Control redesign, Showcase publishing, key rotation, account settings, CSV export and command-palette search.",
 };
 
 interface Release {
@@ -22,6 +22,47 @@ interface Release {
 }
 
 const RELEASES: Release[] = [
+  {
+    version: "0.5.0",
+    date: "2026-12-24",
+    name: "Flight deck safety",
+    summary:
+      "Optional TOTP two-factor authentication with one-time recovery codes, an active-session list with remote sign-out, showcase reporting and operator moderation hooks, schema v3 and a static Content-Security-Policy at the proxy and Caddy.",
+    tags: ["Security", "Accounts", "Moderation", "Database"],
+    groups: [
+      {
+        heading: "Two-factor authentication",
+        items: [
+          "Optional TOTP (RFC 6238, SHA-1, 6 digits, 30-second steps, ±1 step window) for any authenticator app. Settings starts enrollment with your password, shows a QR code and manual key, confirms a live code and reveals ten one-time recovery codes (XXXX-XXXX-XXXX) shown only once.",
+          "TOTP secrets are encrypted at rest with AES-256-GCM keyed by TOTP_ENCRYPTION_KEY; a time step can be claimed only once (users.totp_last_step replay guard), and recovery codes are stored as SHA-256 hashes and consumed atomically.",
+          "POST /api/auth/login verifies the password first: 2FA-enabled accounts get 200 { two_factor_required: true } with no cookie, then sign in with a TOTP or recovery code. Wrong codes return 401 invalid_verification_code and share a 5-per-15-minute per-account budget (429 too_many_attempts).",
+          "New /api/account/2fa routes: setup, confirm, disable and recovery-codes, each re-verifying the current password through the existing wrong-password budget.",
+        ],
+      },
+      {
+        heading: "Active sessions",
+        items: [
+          "Sessions now carry a public session_id (ses_ + 24 hex, unique and backfilled for existing rows) and a sanitized user_agent label (control characters stripped, at most 200 characters) recorded on login and signup.",
+          "GET /api/account/sessions lists unexpired sessions with the current one flagged; DELETE /api/account/sessions/:id revokes one (clearing the cookie when it is the current session); POST /api/account/sessions/revoke-others signs out every other session. Settings shows the list with per-session and bulk sign-out.",
+        ],
+      },
+      {
+        heading: "Showcase moderation",
+        items: [
+          "Visitors can report a community story from the gallery (POST /api/showcase/:id/report, reason 1–300 characters, optional session, 10 reports per hour per IP, de-duplicated per reporter while open, official examples cannot be reported).",
+          "An operator holding MODERATION_TOKEN can POST /api/showcase/:id/moderate with the x-moderation-token header and action hide, unhide or dismiss_reports; open reports resolve as hidden or dismissed. Hidden stories leave public listings while their owner still sees them flagged, and official stories stay public.",
+        ],
+      },
+      {
+        heading: "Content-Security-Policy and schema v3",
+        items: [
+          "src/lib/security-headers.ts defines one static CSP shared by src/proxy.ts and mirrored verbatim in deploy/Caddyfile: default-src 'self', base-uri 'self', form-action 'self', frame-ancestors 'none', object-src 'none', script-src 'self' 'unsafe-inline', style-src 'self' 'unsafe-inline', img-src 'self' data: blob:, font-src 'self', connect-src 'self', manifest-src 'self', media-src 'self', worker-src 'self' blob:. Development adds 'unsafe-eval' and websocket sources; a test asserts Caddyfile parity.",
+          "Schema v3 (two_factor_sessions_moderation): TOTP columns on users, user_recovery_codes and showcase_reports tables, session_id/user_agent on sessions, hidden_at/hidden_reason on showcase and supporting indexes. Existing v2 databases upgrade in one transaction with session ids backfilled; v1 databases migrate straight to v3 and failed migrations roll back.",
+          "Optional TOTP_ENCRYPTION_KEY and MODERATION_TOKEN documented in deploy/.env.example and the deployment docs.",
+        ],
+      },
+    ],
+  },
   {
     version: "0.4.0",
     date: "2026-12-24",

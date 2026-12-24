@@ -487,9 +487,71 @@ export default function ErrorsPage() {
             </td>
             <td>429</td>
             <td>
-              Too many failed sign-ins (per IP or per email) or wrong current passwords (per account). Honour{" "}
-              <code>Retry-After</code>.
+              Too many failed sign-ins (per IP or per email), wrong current passwords (per account) or wrong
+              two-factor verification codes (per account). Honour <code>Retry-After</code>.
             </td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_verification_code</code>
+            </td>
+            <td>401 / 400</td>
+            <td>
+              Sign-in with a wrong TOTP or recovery code (<code>401</code>), or 2FA confirmation with a code that
+              didn’t match (<code>400</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>totp_already_enabled</code>, <code>totp_not_started</code>,{" "}
+              <code>totp_setup_expired</code>, <code>totp_not_enabled</code>
+            </td>
+            <td>409 / 400</td>
+            <td>
+              Two-factor state mismatch: starting setup or confirming when 2FA is already on, confirming without a
+              pending setup, an unreadable expired pending secret, or rotating recovery codes while 2FA is off.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>session_not_found</code>
+            </td>
+            <td>404</td>
+            <td>Revoking a session that is already gone or belongs to another account.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>cannot_report_official</code>, <code>showcase_hidden</code>, <code>invalid_report_reason</code>
+            </td>
+            <td>400</td>
+            <td>
+              Reporting an official starter story or a story that is already hidden, or sending a report reason that
+              is missing or over 300 characters.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>report_rate_limited</code>
+            </td>
+            <td>429</td>
+            <td>More than 10 showcase reports from this IP in an hour. Honour <code>Retry-After</code>.</td>
+          </tr>
+          <tr>
+            <td>
+              <code>moderation_unconfigured</code>, <code>invalid_moderation_token</code>
+            </td>
+            <td>503 / 401</td>
+            <td>
+              The moderation hook is disabled (no <code>MODERATION_TOKEN</code> configured) or the{" "}
+              <code>x-moderation-token</code> header is missing or wrong.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>invalid_reason</code>
+            </td>
+            <td>400</td>
+            <td>A moderator note sent with hide is over 200 characters.</td>
           </tr>
           <tr>
             <td>
@@ -510,14 +572,14 @@ export default function ErrorsPage() {
               <code>invalid_body</code>, <code>invalid_action</code>
             </td>
             <td>400</td>
-            <td>A console request sent a malformed body, or an account update used an action other than <code>profile</code> or <code>password</code>.</td>
+            <td>A console request sent a malformed body, an account update used an action other than <code>profile</code> or <code>password</code>, or a moderation request used an action other than <code>hide</code>, <code>unhide</code> or <code>dismiss_reports</code>.</td>
           </tr>
           <tr>
             <td>
               <code>invalid_current_password</code>
             </td>
             <td>401</td>
-            <td>Changing the password or deleting the account with the wrong current password.</td>
+            <td>Changing the password, deleting the account or managing two-factor authentication with the wrong current password.</td>
           </tr>
           <tr>
             <td>
@@ -546,7 +608,7 @@ export default function ErrorsPage() {
               <code>showcase_not_found</code>
             </td>
             <td>404</td>
-            <td>Removing a showcase story that does not exist or belongs to another account.</td>
+            <td>Removing, reporting or moderating a showcase story that does not exist (or, for removal, belongs to another account).</td>
           </tr>
         </tbody>
         </table>

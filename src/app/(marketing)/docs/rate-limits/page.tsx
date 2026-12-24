@@ -136,8 +136,14 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
             <td>Rolling 15 minutes</td>
             <td>
               Failed sign-ins per email / per IP; 5 sign-ups per IP per hour; 5 wrong current passwords per account
-              per 15 minutes
+              per 15 minutes; 5 wrong two-factor codes per account per 15 minutes
             </td>
+          </tr>
+          <tr>
+            <td>Showcase reports</td>
+            <td className="font-mono text-[12.5px]">10</td>
+            <td>Rolling 1 hour</td>
+            <td>Per hashed IP address (signed-in or anonymous)</td>
           </tr>
         </tbody>
         </table>
@@ -167,8 +173,9 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
           quota. A request must satisfy both to run; if the second bucket is full, the first reservation is released.
         </li>
         <li>
-          <strong>Credential budgets.</strong> Sign-in failures are counted per IP and per email hash, sign-ups per IP
-          and wrong current passwords per account. Raw IPs and emails are never stored — only salted hashes.
+          <strong>Credential budgets.</strong> Sign-in failures are counted per IP and per email hash, sign-ups per IP,
+          wrong current passwords per account and wrong two-factor codes per account. Showcase reports use a
+          separate 10-per-hour bucket per IP. Raw IPs and emails are never stored — only salted hashes.
         </li>
       </ul>
 
@@ -241,7 +248,11 @@ def generate_with_retry(payload: dict, attempts: int = 3) -> dict:
         </li>
         <li>
           <code>signup_rate_limited</code> / <code>too_many_attempts</code> — credential endpoints only: too many
-          accounts created from one IP, or too many failed sign-ins / wrong current passwords.
+          accounts created from one IP, or too many failed sign-ins / wrong current passwords / wrong two-factor
+          verification codes.
+        </li>
+        <li>
+          <code>report_rate_limited</code> — more than 10 showcase reports from one IP in an hour.
         </li>
       </ul>
       <p>Sleep for at least <code>Retry-After</code> seconds before trying again. A small retry loop:</p>
