@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   ...(standalone ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   serverExternalPackages: ["@libsql/client", "libsql"],
+  // The proxy buffers bodies so both the edge guards and route handlers can read them.
+  // API bodies are capped at 64 KB; 128 KB leaves room for framing while bounding memory use.
+  experimental: {
+    proxyClientMaxBodySize: "128kb",
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -17,6 +17,7 @@ import { GET as rootHealthGet } from "../src/app/health/route";
 import { GET as statusGet } from "../src/app/api/status/route";
 import { GET as repoGet, OPTIONS as repoOptions } from "../src/app/api/repo/route";
 import { POST as generatePost, OPTIONS as generateOptions } from "../src/app/v1/generations/route";
+import { POST as tokenizePost } from "../src/app/v1/tokenize/route";
 import { getDb } from "../src/lib/db";
 import { createApiKey } from "../src/lib/keys";
 import { countTokens } from "../src/lib/tokenizer";
@@ -48,10 +49,20 @@ async function newKey(overrides: { rateLimitRpm?: number } = {}): Promise<{ id: 
   return { id: created.key.id, secret: created.secret };
 }
 
-function generationRequest(body: unknown, secret?: string): Request {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+function generationRequest(body: unknown, secret?: string, extraHeaders: Record<string, string> = {}): Request {
+  const headers: Record<string, string> = { "content-type": "application/json", ...extraHeaders };
   if (secret) headers.authorization = `Bearer ${secret}`;
   return new Request("https://qriosera.test/v1/generations", {
+    method: "POST",
+    headers,
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+function tokenizeRequest(body: unknown, secret?: string, extraHeaders: Record<string, string> = {}): Request {
+  const headers: Record<string, string> = { "content-type": "application/json", ...extraHeaders };
+  if (secret) headers.authorization = `Bearer ${secret}`;
+  return new Request("https://qriosera.test/v1/tokenize", {
     method: "POST",
     headers,
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -252,7 +263,7 @@ describe("GET /api/repo", () => {
   it("answers OPTIONS with a 204 preflight", () => {
     const res = repoOptions();
     assert.equal(res.status, 204);
-    assert.equal(res.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
+    assert.equal(res.headers.get("access-control-allow-methods"), "GET, HEAD, POST, OPTIONS");
   });
 });
 
@@ -338,9 +349,19 @@ describe("POST /v1/generations", () => {
     });
   });
 
-  it("rejects malformed JSON, oversized bodies and invalid parameters with logged 4xx rows", async () => {
+  it("rejects malformed JSON, wrong content types, oversized bodies and invalid parameters with logged 4xx rows", async () => {
     const key = await newKey();
     const calls = stubFetch(() => json({ text: "unused", tokens: 1 }));
+
+    const wrongType = await generatePost(
+      generationRequest({ prompt: "Once upon a time" }, key.secret, { "content-type": "text/plain" }),
+    );
+    assert.equal(wrongType.status, 415);
+    const wrongTypeBody = await wrongType.json();
+    assert.equal(wrongTypeBody.error.code, "unsupported_media_type");
+    const wrongTypeLog = await logRow(wrongType.headers.get("x-request-id") ?? "");
+    assert.equal(wrongTypeLog?.status, 415);
+    assert.equal(wrongTypeLog?.error_code, "unsupported_media_type");
 
     const malformed = await generatePost(generationRequest("{not json", key.secret));
     assert.equal(malformed.status, 400);
@@ -429,5 +450,64 @@ describe("POST /v1/generations", () => {
     const third = await generatePost(generationRequest({ prompt: "Once upon a time" }, key.secret));
     assert.equal(third.status, 429);
     assert.equal((await third.json()).error.code, "rate_limit_exceeded");
+  });
+});
+
+describe("POST /v1/tokenize", () => {
+  it("returns token ids with its own rate-limit headers and CORS", async () => {
+    const key = await newKey();
+    const res = await tokenizePost(tokenizeRequest({ text: "Once upon a time" }, key.secret));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("access-control-allow-origin"), "*");
+    assert.equal(res.headers.get("x-ratelimit-limit-requests"), String(LIMITS.tokenizePerMinute));
+    assert.equal(res.headers.get("x-ratelimit-remaining-requests"), String(LIMITS.tokenizePerMinute - 1));
+    const body = await res.json();
+    assert.equal(body.object, "token_list");
+    assert.equal(body.count, body.ids.length);
+    assert.equal(body.count, countTokens("Once upon a time"));
+  });
+
+  it("validates body framing and auth", async () => {
+    const key = await newKey();
+    const missingAuth = await tokenizePost(tokenizeRequest({ text: "Hello" }));
+    assert.equal(missingAuth.status, 401);
+
+    const nonJson = await tokenizePost(tokenizeRequest({ text: "Hello" }, key.secret, { "content-type": "text/plain" }));
+    assert.equal(nonJson.status, 415);
+    assert.equal((await nonJson.json()).error.code, "unsupported_media_type");
+    assert.equal(nonJson.headers.get("access-control-allow-origin"), "*");
+
+    const badType = await tokenizePost(tokenizeRequest({ text: 42 }, key.secret));
+    assert.equal(badType.status, 400);
+    assert.equal((await badType.json()).error.code, "invalid_type");
+  });
+
+  it("enforces a per-key tokenize budget without consuming generation quota", async () => {
+    const key = await newKey();
+    const bucket = `key_tokenize_rpm:${key.id}`;
+    const now = Date.now();
+    const statements = Array.from({ length: LIMITS.tokenizePerMinute }, (_, i) => ({
+      sql: "INSERT INTO rate_limit_events (bucket, event_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      args: [bucket, `tok_${i}`, now, now + 60_000],
+    }));
+    for (let i = 0; i < statements.length; i += 500) {
+      await db.batch(statements.slice(i, i + 500), "write");
+    }
+
+    const limited = await tokenizePost(tokenizeRequest({ text: "Once upon a time" }, key.secret));
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get("access-control-allow-origin"), "*");
+    assert.equal(limited.headers.get("x-ratelimit-limit-requests"), String(LIMITS.tokenizePerMinute));
+    assert.equal(limited.headers.get("x-ratelimit-remaining-requests"), "0");
+    assert.ok(Number(limited.headers.get("retry-after")) >= 1);
+    const body = await limited.json();
+    assert.equal(body.error.type, "rate_limit_error");
+    assert.equal(body.error.code, "rate_limit_exceeded");
+
+    // The same key can still generate: tokenize has its own bucket and never touches user_day.
+    stubFetch(() => json({ text: "Once upon a time, again.", tokens: 2 }));
+    const generated = await generatePost(generationRequest({ prompt: "Once upon a time" }, key.secret));
+    assert.equal(generated.status, 200);
+    assert.equal(generated.headers.get("x-ratelimit-limit-requests"), String(LIMITS.requestsPerMinute));
   });
 });

@@ -1,6 +1,6 @@
 # HTTP API
 
-All responses are JSON. `/v1` endpoints send permissive CORS headers and handle `OPTIONS` preflight.
+All responses are JSON. `/v1` endpoints send permissive CORS headers and `OPTIONS` preflight is answered centrally by the edge proxy (`src/proxy.ts`) with `204`.
 
 ## Public endpoints
 
@@ -70,6 +70,17 @@ limits and defaults taken from `model-info.ts`. `servers[0].url` is the current 
 
 `text` is the continuation, not the prompt. The prompt is echoed separately for convenience.
 
+## Edge behavior
+
+Before a request reaches a handler, `src/proxy.ts` applies one policy table (`src/lib/route-policy.ts`):
+
+- **Methods**: unsupported methods on a known route return `405 method_not_allowed` with an `Allow` header. `HEAD` is accepted wherever `GET` is. Unknown `/api/*` or `/v1/*` paths return `404 not_found` as JSON; errors on `/v1/*` include CORS headers.
+- **JSON framing**: non-empty bodies must use `Content-Type: application/json` (or `application/*+json`), otherwise `415 unsupported_media_type`. Bodies must declare `Content-Length`; chunked `Transfer-Encoding` is `411 length_required`, malformed lengths are `400 invalid_content_length`, and bodies over the route cap are `413 payload_too_large`. Caps: 32 KB generations/playground/demo/auth, 64 KB tokenize, 16 KB showcase publish, 8 KB account/keys.
+- **Request ids**: every response has `x-request-id`. Pages and dashboard calls use a server-generated `req_<24 hex>`; generation routes use their `gen_<24 hex>` id. Client-supplied ids are never trusted.
+- **Security headers**: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS over HTTPS.
+
+Trailing slashes are normalised. `POST /v1/tokenize` has its own 120 requests/minute per-key bucket and does not consume generation quota.
+
 ## Errors
 
-Every failure uses `{ error: { type, code, message, param? } }` and carries `x-request-id`. Branch on `code`, not prose. See `/docs/errors` for the complete table.
+Every failure uses `{ error: { type, code, message, param? } }` and carries `x-request-id`. Branch on `code`, not prose. Edge errors add `not_found`, `method_not_allowed`, `unsupported_media_type`, `length_required`, `invalid_content_length` and use the existing `payload_too_large`; auth endpoints add `signup_rate_limited` and `too_many_attempts`, key rotation adds `key_conflict`. See `/docs/errors` for the complete table.

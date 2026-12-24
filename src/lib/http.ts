@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import type { ApiErrorBody } from "./dto";
+import { isJsonMediaType } from "./route-policy";
 
 export type ApiErrorType =
   | "invalid_request_error"
@@ -76,9 +77,10 @@ export function toApiError(err: unknown): ApiError {
   return new ApiError(500, "api_error", "internal_error", "Something went wrong on our side. Try again in a moment.");
 }
 
-/** Parses a JSON body, enforcing a size cap. Throws ApiError on failure. */
+/** Parses a JSON body, enforcing a size cap and JSON Content-Type. Throws ApiError on failure. */
 export async function readJsonBody(req: Request, maxBytes = 32_768, opts: { allowEmpty?: boolean } = {}): Promise<unknown> {
-  const declared = Number(req.headers.get("content-length") ?? "0");
+  const rawDeclared = req.headers.get("content-length");
+  const declared = Number(rawDeclared ?? "0");
   if (Number.isFinite(declared) && declared > maxBytes) {
     throw new ApiError(413, "invalid_request_error", "payload_too_large", `Request body must be smaller than ${maxBytes} bytes.`);
   }
@@ -100,6 +102,14 @@ export async function readJsonBody(req: Request, maxBytes = 32_768, opts: { allo
       "Request body is empty. Send a JSON object with the header Content-Type: application/json.",
     );
   }
+  if (!isJsonMediaType(req.headers.get("content-type"))) {
+    throw new ApiError(
+      415,
+      "invalid_request_error",
+      "unsupported_media_type",
+      "Send the request body with Content-Type: application/json.",
+    );
+  }
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -118,7 +128,7 @@ export function rateLimitHeaders(limit: number, remaining: number, resetSeconds:
 /** Standard CORS headers for the public `/v1` API (browser + server callers). */
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
   "Access-Control-Max-Age": "86400",
 };

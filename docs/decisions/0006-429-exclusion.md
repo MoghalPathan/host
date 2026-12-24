@@ -1,6 +1,6 @@
 # 0006 — Log 429s but exclude them from windows and usage
 
-**Status:** accepted
+**Status:** accepted — window accounting moved to `rate_limit_events` in 0015; 429 exclusion still applies to every usage view
 
 ## Context
 

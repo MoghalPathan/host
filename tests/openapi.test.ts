@@ -96,6 +96,6 @@ describe("/v1/openapi.json route", () => {
   it("answers OPTIONS with a 204 preflight", () => {
     const res = OPTIONS();
     assert.equal(res.status, 204);
-    assert.equal(res.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
+    assert.equal(res.headers.get("access-control-allow-methods"), "GET, HEAD, POST, OPTIONS");
   });
 });

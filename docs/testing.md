@@ -13,16 +13,32 @@ temp directory and a mocked `fetch` for the model server and GitHub:
   slicing, finish reasons, token recounts, retry on transport failure and the `502`/`503`/`504`
   error mapping, plus `checkUpstreamHealth`.
 - `keys.test.ts` — key format and hashing, Bearer parsing, creation/listing/revocation and
-  rotation (old secret invalidated, same key id, revoked keys refused, per-account cap).
-- `usage.test.ts` — prompt previews, request logging, per-key per-minute and per-account 24-hour
-  limits, playground and demo limiters, usage aggregation, CSV export and public stats.
+  rotation (old secret invalidated, same key id, revoked keys refused, per-account cap including
+  concurrent creation).
+- `usage.test.ts` — prompt previews, request logging with key-label snapshots, log fallback after
+  key deletion, usage aggregation, CSV export and public stats.
+- `rate-limit.test.ts` — atomic sliding-window reservations, rollback of multi-bucket admission,
+  concurrency (25 requests against a 5 RPM key admit exactly 5), per-key/playground/demo/tokenize
+  buckets, 429 headers and `Retry-After`, credential failure budgets, scoped IP hashing and
+  maintenance cleanup.
+- `db.test.ts` — fresh schema v2 guarantees (migration row, seeded reference rows, foreign keys,
+  `CHECK` constraints, snapshot on key delete) and legacy v1 → v2 migration (repairs, skipped
+  orphans, preserved official showcase rows, partial legacy database, rollback-safe re-run,
+  cascade after user deletion).
+- `proxy.test.ts` — edge proxy request ids, security headers and HSTS rules, HEAD/trailing-slash
+  handling, JSON 404/405 with `Allow`, CORS preflight, 411/413/415/400 framing guards, per-route
+  body caps and the static-asset matcher.
+- `auth.test.ts` — signup/login/logout/me, session cookie flags, duplicate/wrong-type bodies,
+  per-IP signup cap, login lockout and reset, expired-session cleanup, password-change throttle
+  and session invalidation, atomic account deletion cascade and official-account protection.
 - `github.test.ts` — repository/commit/tree normalization, conditional `GITHUB_TOKEN` header and
   graceful `live: false` fallbacks for rate limits, network errors and partial failures.
 - `openapi.test.ts` — the generated OpenAPI 3.1 document and `/v1/openapi.json` route (version,
   limits, schemas, CORS, caching, preflight).
 - `routes.test.ts` — `/api/health` vs `/health`, degraded `/api/status`, `/api/repo` live and
-  fallback responses, and the full `/v1/generations` pipeline (auth, limits, mocked model,
-  request id) including upstream-busy and upstream-down responses.
+  fallback responses, the full `/v1/generations` pipeline (auth, limits, mocked model,
+  request id, 415), upstream-busy and upstream-down responses, and `/v1/tokenize` with its own
+  120/min per-key budget.
 - `showcase.test.ts` — official example flag on `user_id = "official"`, newest-first ordering, no
   `user_id` in responses, token recounting and clamping on publish, derived titles, the 25-story
   cap and owner-only deletion.
